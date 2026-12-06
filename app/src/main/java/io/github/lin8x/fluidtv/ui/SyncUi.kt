@@ -204,7 +204,9 @@ private fun describe(ctl: Ctl, e: kotlinx.serialization.json.JsonObject): String
 fun PhoneScreen() {
     val ctl = LocalCtl.current; val look = LocalLook.current
     LaunchedEffect(Unit) { Remote.start(ctl) }
-    val url = Remote.url(ctl)
+    val minute = io.github.lin8x.fluidtv.FluidApp.app.live.minute
+    val url = androidx.compose.runtime.remember(minute, Remote.code, Remote.running) { Remote.url(ctl) }
+    val base = androidx.compose.runtime.remember(minute, Remote.running) { Remote.base(ctl) }
     val phones = (ctl.D("phones") as? JsonArray).orEmpty().map { it.obj() }
     Box(Modifier.fillMaxSize()) {
         Header("Phone", "Pair a phone to control the TV and send things to it. No account and no app needed.")
@@ -213,8 +215,9 @@ fun PhoneScreen() {
             Column(Modifier.width(320.u)) {
                 if (url != null) {
                     Qr(url, 280)
-                    T("Scan with your phone camera. It opens a page served by this TV on your home network, so nothing goes through anyone else.", 15, 500, look.tmut, Modifier.padding(top = 14.u), lines = 4)
-                    T("Code ${Remote.code} · $url".substringBefore("?"), 14, 600, look.tmut, Modifier.padding(top = 6.u))
+                    T(base ?: "", 28, 800, look.acc, Modifier.padding(top = 14.u), lines = 2)
+                    T("Pairing code ${Remote.code}", 20, 700, modifier = Modifier.padding(top = 4.u))
+                    T("Scan with your phone's camera, or type this address in your phone's browser and enter the code. Your phone must be on the same Wi-Fi as the TV.", 15, 500, look.tmut, Modifier.padding(top = 10.u), lines = 5)
                 } else T("This TV is not on a network right now.", 18, 600)
             }
             androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f)) {

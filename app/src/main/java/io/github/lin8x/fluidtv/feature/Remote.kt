@@ -49,10 +49,14 @@ object Remote {
 
     fun newCode() { code = (100000 + (Crypto.random(3).fold(0) { a, b -> a * 256 + (b.toInt() and 0xFF) } % 900000)).toString() }
 
-    fun url(ctl: Ctl): String? {
-        val ip = ctl.ctx.let { io.github.lin8x.fluidtv.FluidApp.app.live.connection().third.split('|').firstOrNull()?.takeIf { it.isNotEmpty() } } ?: return null
-        return "http://$ip:${server?.localPort ?: PORT}/?code=$code"
+    /** The TV's own address on the active network, like http://192.168.1.42:8687. Never a hostname. */
+    fun base(ctl: Ctl): String? {
+        val ip = io.github.lin8x.fluidtv.FluidApp.app.live.connection().third.split('|').firstOrNull()?.takeIf { it.isNotEmpty() } ?: return null
+        val port = server?.localPort ?: PORT
+        return "http://$ip" + if (port == 80) "" else ":$port"
     }
+
+    fun url(ctl: Ctl): String? = base(ctl)?.let { "$it/?code=$code" }
 
     fun start(ctl: Ctl) {
         if (running) return

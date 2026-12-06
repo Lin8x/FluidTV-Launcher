@@ -283,13 +283,12 @@ object SettingsModel {
             val vpn: (Ctl) -> Boolean = { c -> sec(c) && c.D("via").s() == "My VPN" }
             listOf(
                 Ac("Open network monitor", "network", "Live traffic, data used per app, devices on your network and network settings."),
-                Tg("D.sec", "Secure connection", h = "Tor: FluidTV's own traffic, FluidTV Browser and web apps go through the built-in Tor. My VPN: the whole TV goes through your WireGuard tunnel or VPN app.",
+                Tg("D.sec", "Secure connection", h = "Tor: FluidTV's own traffic, FluidTV Browser and web apps go through Orbot. My VPN: the whole TV goes through your WireGuard tunnel or VPN app.",
                     set = { c, v -> c.setSecure(v) }),
                 Cy("D.via", "Goes through", listOf("Tor", "My VPN"), whenF = sec, set = { c, v -> c.set("D.via", v); c.setSecure(true) },
-                    h = "Tor is built into FluidTV, so there is nothing else to install. It hides where you are but is slower. My VPN uses your own VPN, set up below."),
-                Cy("D.bridge", "Tor bridges", listOf("Off", "obfs4", "Snowflake", "Custom"), whenF = tor,
-                    h = "Only needed if your network or country blocks Tor. Bridge lines come from bridges.torproject.org."),
-                Ac("Bridge lines", "bridgelines", v = { c -> if (c.D("bridgeLines").s().isEmpty()) "None" else "Set" }, whenF = { c -> tor(c) && c.D("bridge").s() != "Off" }),
+                    h = "Tor runs in Orbot, the Tor app from the Guardian Project. It hides where you are but is slower. My VPN uses your own VPN, set up below."),
+                Ac("Orbot", "orbot", "Bridges (obfs4, Snowflake) are set up in Orbot. For every app on the TV, turn on Orbot's VPN mode.",
+                    { c -> if (!io.github.lin8x.fluidtv.feature.Tor.installed(c.ctx)) "Not installed" else io.github.lin8x.fluidtv.feature.Tor.status }, whenF = tor),
                 Cy("D.vpnSetup", "My VPN setup", listOf("VPN app", "WireGuard file", "Manual"), whenF = vpn,
                     h = "VPN app: use an installed app like WireGuard, Mullvad or Proton. WireGuard file: import a .conf from your FluidTV folder. Manual: type the server details."),
                 Ac("VPN app", "vpnapp", v = { c -> c.D("vpnApp").s().ifEmpty { "Choose" } }, whenF = { c -> vpn(c) && c.D("vpnSetup").s() == "VPN app" }),
@@ -401,7 +400,7 @@ object SettingsModel {
                 Tg("D.autoUpd", "Check for updates automatically", h = "Checks once a day. Android always asks before an update installs, and the download is checked against the release's SHA-256."),
                 Cy("D.updSrc", "Get updates from", listOf("GitHub releases", "F-Droid", "My FluidTV server"),
                     h = "F-Droid updates through the F-Droid app. My FluidTV server downloads updates for you, so the TV never contacts the internet for them."),
-                Tg("D.updTor", "Check for updates through Tor", h = "Hides that this TV runs FluidTV from your internet provider."),
+                Tg("D.updTor", "Check for updates through Tor", h = "Uses Orbot. Hides that this TV runs FluidTV from your internet provider."),
                 Ac("Source code", "srcqr"),
                 Ac("See the welcome tour again", "tour", "The same steps as the first start. Choices you make in it change your settings, and you can skip out any time."))
         }),

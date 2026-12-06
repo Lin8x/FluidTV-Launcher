@@ -13,11 +13,9 @@ coil = "3.6.3"
 serialization = "1.13.0"
 coroutines = "1.11.0"
 zstd = "1.5.7-29"
-torAndroid = "0.4.9.18.1"
 zxing = "3.5.4"
 smbj = "0.15.0"
 jsch = "2.28.9"
-iptproxy = "5.10.0"
 wireguard = "1.0.20260102"
 
 [libraries]
@@ -37,11 +35,9 @@ coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" 
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 zstd-jni = { module = "com.github.luben:zstd-jni", version.ref = "zstd" }
-tor-android = { module = "info.guardianproject:tor-android", version.ref = "torAndroid" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 smbj = { module = "com.hierynomus:smbj", version.ref = "smbj" }
 jsch = { module = "com.github.mwiede:jsch", version.ref = "jsch" }
-iptproxy = { module = "com.netzarchitekten:IPtProxy", version.ref = "iptproxy" }
 wireguard-tunnel = { module = "com.wireguard.android:tunnel", version.ref = "wireguard" }
 
 [plugins]

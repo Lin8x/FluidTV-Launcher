@@ -13,6 +13,8 @@ object Net {
 
     fun proxy(ctl: Ctl?, tor: Boolean = false): Proxy {
         val want = tor || (ctl != null && ctl.D("sec").b() && ctl.D("via").let { it is kotlinx.serialization.json.JsonPrimitive && it.content == "Tor" })
+        // Asked for Tor: use Orbot's SOCKS port. If Orbot is not running the request fails instead of leaking.
+        if (tor) return Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", if (torSocks > 0) torSocks else Tor.DEFAULT_SOCKS))
         return if (want && torSocks > 0) Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", torSocks)) else Proxy.NO_PROXY
     }
 

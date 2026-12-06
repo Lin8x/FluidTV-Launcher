@@ -1,15 +1,10 @@
 package io.github.lin8x.fluidtv.feature
 
-import IPtProxy.Controller
-import IPtProxy.IPtProxy
-import IPtProxy.OnTransportEvents
 import android.content.BroadcastReceiver
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.ServiceConnection
-import android.os.IBinder
+import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -17,103 +12,77 @@ import androidx.core.content.ContextCompat
 import androidx.webkit.ProxyConfig
 import androidx.webkit.ProxyController
 import androidx.webkit.WebViewFeature
-import io.github.lin8x.fluidtv.data.JSON
-import io.github.lin8x.fluidtv.data.s
 import io.github.lin8x.fluidtv.ui.Ctl
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import org.torproject.jni.TorService
-import java.io.File
 import java.util.concurrent.Executor
 
 /**
- * Tor built into FluidTV (tor-android from the Guardian Project), with obfs4 and Snowflake bridges
- * through IPtProxy. It carries FluidTV's own connections, FluidTV Browser and web apps.
- * Sending every other app through Tor would need the VPN slot and a tun2socks layer, so the
- * whole-TV option is "My VPN" (WireGuard) or Orbot.
+ * Tor through Orbot (Guardian Project). FluidTV does not ship Tor itself: it asks Orbot to start
+ * (Orbot's public START intent), then sends its own traffic, FluidTV Browser and web apps through
+ * Orbot's local proxy (SOCKS 127.0.0.1:9050, HTTP 8118). Bridges are set up in Orbot.
+ * For every app on the TV, turn on Orbot's VPN mode.
  */
 object Tor {
-    var status by mutableStateOf("Off")      // Off, Starting, Bootstrapping 45%, On, Error: ...
+    const val ORBOT = "org.torproject.android"
+    private const val ACTION_START = "org.torproject.android.intent.action.START"
+    private const val ACTION_STATUS = "org.torproject.android.intent.action.STATUS"
+    private const val EXTRA_PACKAGE = "org.torproject.android.intent.extra.PACKAGE_NAME"
+    private const val EXTRA_STATUS = "org.torproject.android.intent.extra.STATUS"
+    private const val EXTRA_SOCKS = "org.torproject.android.intent.extra.SOCKS_PROXY_PORT"
+    const val DEFAULT_SOCKS = 9050
+    const val DEFAULT_HTTP = 8118
+
+    var status by mutableStateOf("Off")   // Off, Starting, On, Not installed
     var socks by mutableStateOf(0)
-    private var svc: TorService? = null
-    private var pt: Controller? = null
-    private var conn: ServiceConnection? = null
     private var receiver: BroadcastReceiver? = null
 
+    fun installed(ctx: Context) = runCatching { ctx.packageManager.getPackageInfo(ORBOT, 0) }.isSuccess
     fun on() = socks > 0 && status == "On"
 
     fun start(ctl: Ctl) {
-        if (svc != null || status.startsWith("Start")) return
         val ctx = ctl.ctx.applicationContext
-        status = "Starting"
-        runCatching { writeTorrc(ctx, ctl) }.onFailure { status = "Error: ${it.message}"; return }
-        receiver = object : BroadcastReceiver() {
-            override fun onReceive(c: Context, i: Intent) {
-                val st = i.getStringExtra(TorService.EXTRA_STATUS) ?: return
-                when (st) {
-                    TorService.STATUS_ON -> { socks = svc?.socksPort ?: 0; Net.torSocks = socks; status = "On"; webProxy(true) }
-                    TorService.STATUS_OFF -> { status = "Off"; socks = 0; Net.torSocks = 0 }
-                    TorService.STATUS_STARTING -> status = "Starting"
+        if (!installed(ctx)) { status = "Not installed"; return }
+        if (receiver == null) {
+            receiver = object : BroadcastReceiver() {
+                override fun onReceive(c: Context, i: Intent) {
+                    when (i.getStringExtra(EXTRA_STATUS)) {
+                        "ON" -> { socks = i.getIntExtra(EXTRA_SOCKS, DEFAULT_SOCKS).takeIf { it > 0 } ?: DEFAULT_SOCKS; Net.torSocks = socks; status = "On"; webProxy(true) }
+                        "STARTING" -> status = "Starting"
+                        "OFF", "STOPPING" -> { status = "Off"; socks = 0; Net.torSocks = 0; webProxy(false) }
+                    }
                 }
             }
+            ContextCompat.registerReceiver(ctx, receiver, IntentFilter(ACTION_STATUS), ContextCompat.RECEIVER_EXPORTED)
         }
-        ContextCompat.registerReceiver(ctx, receiver, IntentFilter(TorService.ACTION_STATUS), ContextCompat.RECEIVER_NOT_EXPORTED)
-        conn = object : ServiceConnection {
-            override fun onServiceConnected(n: ComponentName?, b: IBinder?) { svc = (b as? TorService.LocalBinder)?.service }
-            override fun onServiceDisconnected(n: ComponentName?) { svc = null; socks = 0; Net.torSocks = 0; status = "Off" }
-        }
-        ctx.bindService(Intent(ctx, TorService::class.java), conn!!, Context.BIND_AUTO_CREATE)
+        status = "Starting"
+        ctx.sendBroadcast(Intent(ACTION_START).setPackage(ORBOT).putExtra(EXTRA_PACKAGE, ctx.packageName))
     }
 
+    /** FluidTV stops using Orbot. Orbot keeps running for other apps; turn it off in Orbot. */
     fun stop(ctx: Context) {
-        val c = ctx.applicationContext
-        conn?.let { runCatching { c.unbindService(it) } }; conn = null
-        receiver?.let { runCatching { c.unregisterReceiver(it) } }; receiver = null
-        runCatching { pt?.stop(IPtProxy.Obfs4); pt?.stop(IPtProxy.Snowflake) }; pt = null
-        svc = null; socks = 0; Net.torSocks = 0; status = "Off"
-        webProxy(false)
+        receiver?.let { runCatching { ctx.applicationContext.unregisterReceiver(it) } }; receiver = null
+        socks = 0; Net.torSocks = 0; status = "Off"; webProxy(false)
     }
 
-    fun restart(ctl: Ctl) { stop(ctl.ctx); start(ctl) }
-
-    /** torrc: our own SOCKS port, a cache dir, and bridges through local pluggable transports. */
-    private fun writeTorrc(ctx: Context, ctl: Ctl) {
-        val lines = mutableListOf("SocksPort auto", "AvoidDiskWrites 1", "ClientOnly 1")
-        val mode = ctl.D("bridge").s("Off")
-        if (mode != "Off") {
-            val custom = ctl.D("bridgeLines").s().lines().map { it.trim().removePrefix("Bridge ").trim() }.filter { it.isNotEmpty() }
-            val defaults = JSON.parseToJsonElement(ctx.assets.open("bridges.json").bufferedReader().readText()).jsonObject
-            val bridges = when (mode) {
-                "Snowflake" -> defaults["snowflake"]!!.jsonArray.map { it.jsonPrimitive.content }
-                "obfs4" -> custom.ifEmpty { defaults["obfs4"]!!.jsonArray.map { it.jsonPrimitive.content } }
-                else -> custom
-            }
-            if (bridges.isEmpty()) error("Add bridge lines first")
-            val p = pt ?: IPtProxy.newController(File(ctx.cacheDir, "pt").apply { mkdirs() }.path, false, false, "ERROR", object : OnTransportEvents {
-                override fun connected(t: String?) {}
-                override fun error(t: String?, e: Exception?) { status = "Error: bridge $t ${e?.message ?: ""}".trim() }
-                override fun stopped(t: String?, e: Exception?) {}
-            }).also { pt = it }
-            val kinds = bridges.map { it.substringBefore(' ') }.toSet()
-            kinds.forEach { k ->
-                val name = when (k) { "snowflake" -> IPtProxy.Snowflake; "webtunnel" -> IPtProxy.Webtunnel; "meek_lite" -> IPtProxy.MeekLite; else -> IPtProxy.Obfs4 }
-                p.start(name, "")
-                lines += "ClientTransportPlugin $k socks5 127.0.0.1:${p.port(name)}"
-            }
-            lines += "UseBridges 1"
-            bridges.forEach { lines += "Bridge $it" }
-        }
-        TorService.getTorrc(ctx).writeText(lines.joinToString("\n") + "\n")
+    fun open(ctl: Ctl) {
+        ctl.ctx.packageManager.getLaunchIntentForPackage(ORBOT)?.let { ctl.activity?.startActivity(it) } ?: offerInstall(ctl)
     }
 
-    /** FluidTV Browser and web apps (all WebViews in this app) go through Tor when it is on. */
+    /** F-Droid first (Guardian Project's repo carries Orbot), then any store, then a QR to orbot.app. */
+    fun offerInstall(ctl: Ctl) {
+        ctl.push("choice", "t" to "Install Orbot", "sub" to "Orbot is the Tor app from the Guardian Project. FluidTV uses it for Tor, so Tor is not built into FluidTV.",
+            "opts" to listOf(Triple("Open an app store", "F-Droid or Google Play, if this TV has one", "box"), Triple("Show a link for my phone", "orbot.app/download", "phone")),
+            "cb" to { v: String ->
+                if (v.startsWith("Open")) runCatching { ctl.activity?.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$ORBOT")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    .onFailure { ctl.push("qr", "t" to "Get Orbot", "url" to "https://orbot.app/download", "sub" to "No app store on this TV. Download Orbot on your phone or PC and send the APK to Files.") }
+                else ctl.push("qr", "t" to "Get Orbot", "url" to "https://orbot.app/download", "sub" to "Scan to download Orbot, then send the APK to this TV with the phone remote and open it in Files.")
+            })
+    }
+
     fun webProxy(on: Boolean) {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) return
         val ex = Executor { it.run() }
         runCatching {
-            if (on && socks > 0) ProxyController.getInstance().setProxyOverride(
-                ProxyConfig.Builder().addProxyRule("socks5://127.0.0.1:$socks").build(), ex) {}
+            if (on && socks > 0) ProxyController.getInstance().setProxyOverride(ProxyConfig.Builder().addProxyRule("socks5://127.0.0.1:$socks").build(), ex) {}
             else ProxyController.getInstance().clearProxyOverride(ex) {}
         }
     }

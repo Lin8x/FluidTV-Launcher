@@ -15,8 +15,10 @@ fun Ctl.setSecure(on: Boolean) {
         toast("Secure connection off. Normal home connection."); return
     }
     if (D("via").s("Tor") == "Tor") {
-        Vpn.down(); Tor.start(this)
-        toast("Secure connection on, through Tor built into FluidTV. FluidTV and its browser use it.")
+        Vpn.down()
+        if (!Tor.installed(ctx)) { set("D.sec", 0); Tor.offerInstall(this); return }
+        Tor.start(this)
+        toast("Secure connection on, through Orbot. FluidTV and its browser use it; Orbot's VPN mode covers every app.")
         return
     }
     Tor.stop(ctx)
@@ -38,11 +40,7 @@ fun Ctl.toggleSecure() = setSecure(!D("sec").b())
 fun Ctl.resumeSecure() { if (D("sec").b() && D("via").s() == "Tor") Tor.start(this) }
 
 fun Ctl.installSecureActs() {
-    acts["bridgelines"] = {
-        push("kb", "t" to "Bridge lines (one per line, from bridges.torproject.org)", "v" to D("bridgeLines").s(), "cb" to { v: String ->
-            set("D.bridgeLines", v.trim()); if (Tor.status != "Off") Tor.restart(this)
-        })
-    }
+    acts["orbot"] = { Tor.open(this) }
     acts["vpnapp"] = {
         val apps = Vpn.apps(ctx)
         if (apps.isEmpty()) toast("No VPN apps installed. WireGuard, Mullvad and Proton VPN are on F-Droid or the Play Store.")

@@ -146,7 +146,7 @@ const val STORAGE_ROOT_DEFAULT = "Download/FluidTV"
 
 /** Device-wide state, the mockup's D object without its sample data. */
 fun defD(): JsonObject = jo(
-    "bks" to emptyList<Any>(), "updSrc" to "GitHub releases", "updTor" to 0, "bridge" to "Off", "bridgeLines" to "",
+    "bks" to emptyList<Any>(), "updSrc" to "GitHub releases", "updTor" to 0, 
     "torApps" to 0, "torAppList" to emptyList<String>(),
     "btShow" to "Count and low battery", "pinType" to "PIN", "recAudio" to "TV sound", "recQ" to "1080p",
     "recShort" to "Hold Menu for 2 seconds", "recCount" to 1, "ob" to emptyMap<String, Int>(),

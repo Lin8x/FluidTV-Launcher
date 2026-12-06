@@ -48,7 +48,7 @@ android {
         buildConfig = true
     }
     packaging {
-        // Compress native libraries (Tor, pluggable transports, WireGuard, zstd) to keep the APK small.
+        // Compress native libraries (WireGuard, zstd) to keep the APK small.
         jniLibs.useLegacyPackaging = true
         resources.excludes += setOf("META-INF/{AL2.0,LGPL2.1}", "META-INF/versions/9/OSGI-INF/MANIFEST.MF", "META-INF/DEPENDENCIES")
     }
@@ -79,8 +79,6 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.zxing.core)
-    implementation(libs.tor.android)
-    implementation(libs.iptproxy)
     implementation(libs.wireguard.tunnel)
     implementation("${libs.zstd.jni.get().module}:${libs.versions.zstd.get()}@aar")
     implementation(libs.jsch)

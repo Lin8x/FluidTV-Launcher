@@ -56,11 +56,11 @@ fun QrCard(l: Layer) {
 fun docs(ctl: Ctl, v: String): Triple<String, String, List<Pair<String, List<String>>>> = when (v) {
     "notes" -> Triple("Release notes", "Newest first.", listOf(
         "${BuildConfig.VERSION_NAME} · installed" to listOf("First public release", "Fluid, X, P and S layout modes and 14 presets", "Profiles with PIN, kids, guest and a decoy home",
-            "Encrypted backups to your FluidTV server, a NAS, cloud storage or USB", "Built-in Tor, FluidTV Browser, Files, screen recording", "Keep several TVs in sync")))
+            "Encrypted backups to your FluidTV server, a NAS, cloud storage or USB", "Tor through Orbot, FluidTV Browser, Files, screen recording", "Keep several TVs in sync")))
     "lic" -> Triple("Open-source licences", "FluidTV is free software under the Apache License 2.0. It is built on these projects, each under its own licence.", listOf(
         "FluidTV Launcher" to listOf("Apache License 2.0 · github.com/Lin8x/FluidTV-Launcher", "You may use, change and share it. The full text is in the LICENSE file of the source code."),
         "Libraries" to listOf("Jetpack Compose and Compose for TV · Apache 2.0", "AndroidX (Activity, Lifecycle, DataStore, WebKit) · Apache 2.0", "Kotlin, coroutines and serialization · Apache 2.0",
-            "Coil image loading · Apache 2.0", "ZXing QR codes · Apache 2.0", "Zstandard (zstd-jni) · BSD", "Tor and tor-android · BSD 3-Clause", "JSch (SFTP) · BSD", "SMBJ (Windows shares) · Apache 2.0"),
+            "Coil image loading · Apache 2.0", "ZXing QR codes · Apache 2.0", "Zstandard (zstd-jni) · BSD", "JSch (SFTP) · BSD", "SMBJ (Windows shares) · Apache 2.0"),
         "Data and fonts" to listOf("Weather from Open-Meteo · CC BY 4.0, no account or key", "Plus Jakarta Sans · SIL Open Font License 1.1", "Icons drawn for FluidTV · Apache 2.0")))
     "conn" -> Triple("FluidTV's own connections", "Only these, and only when the feature is on. Offline mode turns off everything that leaves your home network.", listOf(
         "Weather" to listOf(if (ctl.D("wxSrc").s() == "Off") "Off" else if (ctl.D("wxSrc").s() == "My FluidTV server") "Your FluidTV server · every 30 minutes" else "api.open-meteo.com · every 30 minutes · sends your city only"),
