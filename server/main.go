@@ -588,7 +588,27 @@ func upload(w http.ResponseWriter, r *http.Request) {
 
 // ---------------------------------------------------------------- main
 
+// health is "fluidtv-server health": exit 0 if the server on this machine answers /api/ping.
+// The image has no shell or curl, so Docker's HEALTHCHECK runs the binary itself.
+func health() int {
+	c := &http.Client{Timeout: 3 * time.Second}
+	r, err := c.Get("http://127.0.0.1:" + port + "/api/ping")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	r.Body.Close()
+	if r.StatusCode != http.StatusOK {
+		fmt.Fprintln(os.Stderr, "status", r.StatusCode)
+		return 1
+	}
+	return 0
+}
+
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "health" {
+		os.Exit(health())
+	}
 	must(os.MkdirAll(dataDir, 0o700))
 	if b, err := os.ReadFile(path("code")); err == nil {
 		code = strings.TrimSpace(string(b))

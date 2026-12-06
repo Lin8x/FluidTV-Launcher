@@ -17,6 +17,10 @@ services:
       FLUIDTV_NAME: "FluidTV server"
       # FLUIDTV_CODE: "123456"   # fix the code new TVs need; otherwise one is made and printed in the log
     volumes:
-      - ./data:/data
+      - fluidtv-data:/data
       # Share a folder with your PC: files in to-tv appear on your TVs, files they send land in from-tv.
+      # The server runs as user 65532, so give it that folder first: sudo chown -R 65532 /path/on/your/pc/FluidTV
       # - /path/on/your/pc/FluidTV:/data/shared
+
+volumes:
+  fluidtv-data:
