@@ -15,7 +15,7 @@ warns="$(python3 -c "import json,sys;d=json.load(open('app/build/reports/lint-re
 if (( errors )); then warn "$errors lint error(s): app/build/reports/lint-results-debug.html"; fail=1; else ok "no errors ($warns warnings in app/build/reports/lint-results-debug.html)"; fi
 
 step "Server"
-out="$(go_run sh -c 'gofmt -l . ; go vet ./... 2>&1')" || fail=1
+out="$(go_run sh -c 'go mod download >/dev/null 2>&1; gofmt -l . ; go vet ./... 2>&1 | grep -v "^go: downloading"')" || true
 if [[ -n "$out" ]]; then echo "$out"; warn "gofmt or go vet found problems (./scripts/format.sh fixes formatting)"; fail=1; else ok "gofmt and go vet clean"; fi
 docker compose -f server/docker-compose.yml config --quiet && ok "docker-compose.yml valid" || fail=1
 
