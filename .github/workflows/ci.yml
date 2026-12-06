@@ -24,7 +24,7 @@ jobs:
       - uses: android-actions/setup-android@v4
         with: { packages: "platforms;android-37.2 build-tools;36.0.0 platform-tools" }
       - name: Go module cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/fluidtv-go
           key: go-${{ hashFiles('server/go.sum') }}
