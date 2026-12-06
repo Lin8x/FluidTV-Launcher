@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Makes FluidTV's release signing keys, once. Run it yourself, in your own terminal:
 #
-#   ./scripts/keys.sh
+#   ./scripts/keys.sh             make the keys (once)
+#   ./scripts/keys.sh --publish   finish steps 3-4 from the newest backup, if an earlier run
+#                                 stored the secrets but stopped before publishing the public key
 #
 # It makes, in a private temporary folder (in memory where possible):
-#   - the OpenPGP release key "FluidTV Releases <<the address you type>>" (Ed25519,
+#   - the OpenPGP release key "FluidTV Launcher Releases <<the address you type>>" (Ed25519,
 #     signing only, expires in 3 years) and its revocation certificate;
 #   - the Android release keystore (RSA 4096, alias "fluidtv", valid 30 years).
 # Then it:
@@ -40,22 +42,28 @@ BACKUP_DIR="$HOME/Lin8x-signing-backup/fluidtv"
 say() { printf '\033[1m›\033[0m %s\n' "$*"; }
 ok() { printf '\033[32m✓\033[0m %s\n' "$*"; }
 die() { printf '\033[31m✗\033[0m %s\n' "$*" >&2; exit 1; }
-[[ "${1:-}" =~ ^(-h|--help)$ ]] && { sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 0; }
-[[ $# -eq 0 ]] || die "keys.sh takes no options (see --help)."
+[[ "${1:-}" =~ ^(-h|--help)$ ]] && { sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//'; exit 0; }
+MODE="make"
+case "${1:-}" in "") ;; --publish) MODE=publish ;; *) die "Unknown option $1 (see --help)." ;; esac
+[[ $# -le 1 ]] || die "keys.sh takes at most one option (see --help)."
 [[ -t 0 && -t 1 ]] || die "Run this in your own terminal: GnuPG needs to ask you for the backup passphrase."
 
-if [[ -z "$UID_EMAIL" ]]; then
+if [[ "$MODE" == make && -z "$UID_EMAIL" ]]; then
   read -r -p "Email for the release key (public, shown on keys.openpgp.org) [$DEFAULT_EMAIL]: " UID_EMAIL
   UID_EMAIL="${UID_EMAIL:-$DEFAULT_EMAIL}"
 fi
-[[ "$UID_EMAIL" == *@*.* ]] || die "That doesn't look like an email address."
+[[ "$MODE" == publish || "$UID_EMAIL" == *@*.* ]] || die "That doesn't look like an email address."
 say "Checking before making anything"
 for c in gpg gh keytool curl jq git base64; do command -v "$c" >/dev/null || die "Missing $c."; done
 gh auth status >/dev/null 2>&1 || die "Sign in to GitHub first: gh auth login"
 gh secret list --repo "$REPO" >/dev/null 2>&1 || die "gh can't read $REPO's secrets (needs admin access)."
-if grep -qx RELEASE_GPG_PRIVATE_KEY <<<"$(gh secret list --repo "$REPO" --json name --jq '.[].name')"; then
-  die "The repository already has a release key secret. Rotating keys isn't something this script does."
+have_secret=0
+grep -qx RELEASE_GPG_PRIVATE_KEY <<<"$(gh secret list --repo "$REPO" --json name --jq '.[].name')" && have_secret=1
+if [[ "$MODE" == make && $have_secret == 1 ]]; then
+  die "The repository already has a release key secret. If the last run stopped before publishing, run: ./scripts/keys.sh --publish"
 fi
+[[ "$MODE" == make || $have_secret == 1 ]] || die "No release key secret in $REPO yet: run ./scripts/keys.sh first."
+
 [[ ! -e docs/release-key.asc && ! -e docs/release-key.fingerprint ]] || die "docs/release-key.* already exist: the release key was made before."
 [[ "$(git rev-parse --abbrev-ref HEAD)" == main ]] || die "Switch to main first."
 [[ -z "$(git status --porcelain)" ]] || die "Commit or stash your changes first (this script commits the public key)."
@@ -79,6 +87,28 @@ export GPG_TTY
 mkdir -m 700 "$GNUPGHOME"
 mkdir -m 700 "$WORK/out"
 
+publish_from_backup() {
+  local readme backup
+  readme="$(find "$BACKUP_DIR" -maxdepth 1 -name 'README-*.txt' -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -n1 | cut -d' ' -f2-)"
+  [[ -n "$readme" ]] || die "No finished backup in $BACKUP_DIR."
+  FPR="$(awk '/fingerprint/ {print $2; exit}' "$readme")"
+  [[ "$FPR" =~ ^[0-9A-F]{40}$ ]] || die "Couldn't read the fingerprint from $readme."
+  backup="$BACKUP_DIR/fluidtv-signing-${readme#"$BACKUP_DIR"/README-}"
+  backup="${backup%.txt}.tar.gpg"
+  [[ -f "$backup" ]] || die "$backup is missing."
+  say "Opening $(basename "$backup"): GnuPG asks for the backup passphrase"
+  gpg --quiet --no-symkey-cache --decrypt "$backup" | tar -C "$WORK/out" -xf - ||
+    die "The backup didn't open with that passphrase."
+  gpg --batch --quiet --import "$WORK/out/release-key.asc" 2>/dev/null
+  gpg --batch --with-colons --list-keys "$FPR" >/dev/null 2>&1 || die "The backup's key doesn't match $FPR."
+  UID_EMAIL="$(gpg --batch --with-colons --list-keys "$FPR" | awk -F: '/^uid:/ {print $10; exit}' | sed 's/.*<\(.*\)>.*/\1/')"
+  APK_CERT="$(keytool -list -v -keystore "$WORK/out/android-release.p12" -alias "$ALIAS" \
+    -storepass:file "$WORK/out/android-keystore-password.txt" 2>/dev/null | awk '/SHA256:/ {print $2; exit}')"
+  [[ -n "$APK_CERT" ]] || die "Couldn't read the keystore's certificate."
+  ok "Release key $FPR; Android certificate $APK_CERT"
+}
+
+make_keys() {
 # Random passwords for the keys themselves (never displayed).
 gen_secret() { head -c 32 /dev/urandom | base64 | tr -d '/+=\n' | head -c 40; }
 gen_secret >"$WORK/out/gpg-passphrase.txt"
@@ -148,7 +178,12 @@ printf '%s' "$ALIAS" >"$WORK/out/alias.txt"
 put ANDROID_KEY_ALIAS "$WORK/out/alias.txt"
 ok "Secrets stored"
 
+}
+
+if [[ "$MODE" == make ]]; then make_keys; else publish_from_backup; fi
+
 say "Publishing the public key in the repository"
+mkdir -p docs
 cp "$WORK/out/release-key.asc" docs/release-key.asc
 printf '%s\n' "$FPR" >docs/release-key.fingerprint
 printf '%s\n' "$APK_CERT" >docs/android-signing-certificate.sha256
