@@ -35,7 +35,7 @@ android() {
 server() {
   step "Server binaries $v"
   for arch in amd64 arm64; do
-    go_run sh -c "CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -ldflags='-s -w -X main.version=$v' -o /src/fluidtv-server-linux-$arch ."
+    go_run sh -c "CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -ldflags='-s -w -X main.version=$v' -o ./fluidtv-server-linux-$arch ."
     mv "server/fluidtv-server-linux-$arch" dist/
   done
   ok "dist/fluidtv-server-linux-{amd64,arm64}"

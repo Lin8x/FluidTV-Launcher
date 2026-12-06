@@ -60,7 +60,7 @@ jobs:
           tags: |
             ghcr.io/lin8x/fluidtv-launcher:${{ steps.v.outputs.version }}
             ${{ !contains(steps.v.outputs.version, '-') && 'ghcr.io/lin8x/fluidtv-launcher:latest' || '' }}
-      - uses: sigstore/cosign-installer@v4
+      - uses: sigstore/cosign-installer@v4.1.4
       - name: Sign the image (keyless, tied to this workflow)
         run: cosign sign --yes "ghcr.io/lin8x/fluidtv-launcher@${{ steps.push.outputs.digest }}"
 
