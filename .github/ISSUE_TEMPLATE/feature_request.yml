@@ -1,0 +1,22 @@
+name: Suggest an idea
+description: Something FluidTV could do, or do better.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+      description: What are you trying to do, and what gets in the way today?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it matters to you
+      description: Optional. Who would use it and how often.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      multiple: true
+      options: [Home screen, Settings, Profiles and lock, Backups and sync, Phone remote, FluidTV server, Something else]

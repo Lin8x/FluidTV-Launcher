@@ -1,0 +1,46 @@
+name: Report a bug
+description: Something doesn't work the way it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for helping! Please don't paste real names, addresses, server codes, recovery words, tokens or keys. Use made-up examples.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to try it
+      placeholder: |
+        1. Open Settings › Appearance
+        2. Press Menu on a tile
+        3. ...
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      multiple: true
+      options: [FluidTV app, FluidTV server, Phone remote, Scripts or build]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Settings › System › About and updates shows it.
+      placeholder: "0.2.1"
+  - type: input
+    id: device
+    attributes:
+      label: TV box
+      placeholder: "onn 4K, Google TV (Android 12) · or · Raspberry Pi 4 with Docker"
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or logs
+      description: Optional. Please blur or remove anything private.
