@@ -96,6 +96,12 @@ fun FilesScreen() {
     ctl.filesOpen?.let { st.path = listOf(root, it); ctl.filesOpen = null }
     val dir = st.path.last()
     SideEffect { ctl.screenBack = { filesBack(ctl) } }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (ctl.D("share").s() != "Off" && ctl.D("server.url").s().isNotEmpty()) {
+            val n = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { io.github.lin8x.fluidtv.feature.Share.once(ctl) }.getOrDefault(0) }
+            if (n > 0) { st.gen++; ctl.toast("$n files synced with your PC") }
+        }
+    }
     val canRead = root.exists() || root.mkdirs()
     val items = remember(dir, st.sort, st.gen) {
         val l = dir.listFiles()?.filter { !it.name.startsWith(".") }.orEmpty()

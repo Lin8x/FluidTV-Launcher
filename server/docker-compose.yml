@@ -1,0 +1,20 @@
+# FluidTV server. Start it with:  docker compose up -d
+# Then in FluidTV: Settings › System › Backup and server › Your FluidTV server › Find it on my network.
+services:
+  fluidtv:
+    build: .
+    image: fluidtv-server:latest
+    container_name: fluidtv-server
+    restart: unless-stopped
+    # Host networking lets TVs find the server by itself (mDNS). Without it, remove this line,
+    # uncomment "ports" below, and type the server's address on the TV instead.
+    network_mode: host
+    # ports:
+    #   - "8686:8686"
+    environment:
+      FLUIDTV_NAME: "FluidTV server"
+      # FLUIDTV_CODE: "123456"   # fix the code new TVs need; otherwise one is made and printed in the log
+    volumes:
+      - ./data:/data
+      # Share a folder with your PC: files in to-tv appear on your TVs, files they send land in from-tv.
+      # - /path/on/your/pc/FluidTV:/data/shared
