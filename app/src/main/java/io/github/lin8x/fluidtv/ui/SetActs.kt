@@ -131,7 +131,7 @@ fun Ctl.setAct(a: String) {
         }
         "atrest" -> toast("Encrypted at rest: AES-256-GCM, key kept in the Android Keystore, PINs stored only as salted hashes")
         "setdef" -> push("deflaunch")
-        "homestatus" -> toast(homeStatus())
+        "homestatus" -> if (Perms.restricted(ctx) && !isDefaultHome()) push("restricted") else toast(homeStatus())
         "homeesc" -> escapeHome()
         "homeback" -> takeHomeBack()
         "srcqr" -> push("qr", "t" to "Source code", "url" to "https://github.com/Lin8x/FluidTV-Launcher",
@@ -262,11 +262,12 @@ fun Ctl.takeHomeBack() {
     toast(if (Perms.a11yOn(ctx) || isDefaultHome()) "FluidTV has the Home button again" else "Home button on. Allow Accessibility so Home opens FluidTV")
 }
 
-fun Ctl.homeStatus(): String = when {
-    D("homePaused").b() -> "Paused: Home opens the TV's own home screen"
-    isDefaultHome() -> "Working: FluidTV is the default home app"
-    Perms.a11yOn(ctx) && D("home").s() != "ADB" -> "Working through Accessibility"
-    else -> "Not set up yet: Home still opens the stock launcher"
+fun Ctl.homeStatus(long: Boolean = true): String = when {
+    D("homePaused").b() -> if (long) "Paused: Home opens the TV's own home screen" else "Paused"
+    isDefaultHome() -> if (long) "Working: FluidTV is the default home app" else "Default home app"
+    Perms.a11yOn(ctx) && D("home").s() != "ADB" -> if (long) "Working through Accessibility" else "Through Accessibility"
+    Perms.restricted(ctx) -> if (long) "Blocked: Android turned Accessibility off for FluidTV. Press OK for the fix" else "Blocked by Android"
+    else -> if (long) "Not set up yet: Home still opens the stock launcher" else "Not set up"
 }
 
 /** One readable file with everything FluidTV keeps (secrets left out). */

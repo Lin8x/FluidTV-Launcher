@@ -96,14 +96,12 @@ fun DocPanel(l: Layer) {
 fun DefLaunch() {
     val ctl = LocalCtl.current
     CardBox("Make FluidTV your launcher", "Pick what fits your TV. You can change it any time.", 620) {
-        SRow("dl0", "Android TV picker", "Opens Android's Default home app list. Choose FluidTV once.", def = true) {
+        SRow("dl0", "Ask Android", "Asks Android to make FluidTV the home app. Plain Android TV says yes; Google TV keeps Home for its own launcher.", def = true) {
             ctl.pop()
-            val i = android.content.Intent(android.provider.Settings.ACTION_HOME_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (i.resolveActivity(ctl.ctx.packageManager) != null) ctl.activity?.startActivity(i)
-            else runCatching { ctl.activity?.startActivity(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            ctl.askHomeRole { ok -> if (ok) ctl.toast("FluidTV is now your home app") else { ctl.toast("Google TV kept Home for its own launcher. Pick another way"); ctl.push("deflaunch") } }
         }
         SRow("dl1", "Google TV and onn boxes", "Android hides that list here, so FluidTV takes over the Home button with the Accessibility permission. Add the ADB step to turn the stock launcher off too.") {
-            ctl.pop(); ctl.requestPerm("home")
+            ctl.pop(); ctl.requestPerm("home") { if (io.github.lin8x.fluidtv.feature.Perms.a11yOn(ctl.ctx)) ctl.toast("Home opens FluidTV now") }
         }
         SRow("dl2", "The ADB way", "Two minutes from a computer on your network. Always works.") { ctl.pop(); ctl.push("adbhome") }
     }

@@ -321,7 +321,7 @@ object SettingsModel {
                 Cy("D.home", "Method", listOf("Both", "Accessibility", "ADB"), h = "Accessibility needs no computer but Google TV updates can break it. ADB turns the stock launcher off once from a computer and always works."),
                 Ac("Set FluidTV as the default launcher", "setdef", "Makes FluidTV the home screen Android opens. On Android TV you pick it once; on Google TV (like the onn box) Android hides that choice, so FluidTV uses the method above.",
                     { cc -> if (cc.isDefaultHome()) "Done" else "Not yet" }),
-                Ac("Status", "homestatus", v = { cc -> cc.homeStatus() }),
+                Ac("Status", "homestatus", v = { cc -> cc.homeStatus(long = false) }),
                 if (c.D("homePaused").b()) Ac("Take the Home button back", "homeback", "FluidTV opens on Home again.")
                 else Ac("Return to the TV's own home", "homeesc", "If something goes wrong: FluidTV lets go of the Home button and opens the TV's own home screen. Holding Home for 5 seconds does the same from anywhere."))
         }),

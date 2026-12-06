@@ -47,11 +47,17 @@ object Perms {
      * manager ("Restricted setting"). Google TV has no "Allow restricted settings" menu to undo it,
      * so it takes one ADB command. True when that block is on for FluidTV.
      */
-    fun restricted(ctx: Context): Boolean {
+    fun restricted(ctx: Context): Boolean = sideloaded(ctx) && !a11yOn(ctx)
+
+    /**
+     * Installed from a file (USB drive, file manager or browser download) on Android 13+: exactly
+     * the installs Android puts the block on. Apps can't read the block itself (that needs a system
+     * permission), so this is how FluidTV knows to explain it.
+     */
+    fun sideloaded(ctx: Context): Boolean {
         if (Build.VERSION.SDK_INT < 33) return false
-        val ops = ctx.getSystemService(AppOpsManager::class.java)
-        val m = runCatching { ops.unsafeCheckOpNoThrow("android:access_restricted_settings", Process.myUid(), ctx.packageName) }.getOrDefault(AppOpsManager.MODE_ALLOWED)
-        return m != AppOpsManager.MODE_ALLOWED && m != AppOpsManager.MODE_DEFAULT
+        val src = runCatching { ctx.packageManager.getInstallSourceInfo(ctx.packageName).packageSource }.getOrDefault(android.content.pm.PackageInstaller.PACKAGE_SOURCE_UNSPECIFIED)
+        return src == android.content.pm.PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE || src == android.content.pm.PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE
     }
 
     /** The commands that lift the block and turn FluidTV's Accessibility service on, from a computer. */
