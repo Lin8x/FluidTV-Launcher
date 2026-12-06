@@ -300,7 +300,7 @@ object SettingsModel {
                 Ac("Your private key and address", "vm:priv", v = { c -> if (c.D("vm.priv").s().isEmpty()) "Not set" else "Set" }, whenF = { c -> vpn(c) && c.D("vpnSetup").s() == "Manual" }),
                 Ac("DNS", "vm:dns", v = { c -> c.D("vm.dns").s() }, whenF = { c -> vpn(c) && c.D("vpnSetup").s() == "Manual" }),
                 Tg("D.killsw", "Kill switch", whenF = sec, h = "If the secure connection drops, FluidTV's own traffic stops instead of using the normal connection. For the whole TV, also turn on \"Block connections without VPN\" in Android's VPN settings."),
-                Cy("D.dns", "Private DNS", listOf("Private", "Ad-blocking", "Off"), h = "Private uses Cloudflare's DNS over HTTPS for FluidTV Browser. Ad-blocking uses AdGuard DNS. Android's own Private DNS setting covers every app."),
+                Ac("Private DNS", "privdns", "Android's Private DNS covers every app on the TV, FluidTV Browser included. For privacy try dns.quad9.net; for ad blocking, dns.adguard-dns.com.", { c -> privateDns(c) }),
                 Ac("Open Android settings", "andset", "Opens Android's own Settings app for things FluidTV does not cover, like Wi-Fi passwords, Bluetooth pairing, display and sound. Home brings you back."))
         }),
         Sec("Encryption", "shield", sum = { _ -> "At rest and in backups" }, rows = { _ ->

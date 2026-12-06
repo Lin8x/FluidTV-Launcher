@@ -108,6 +108,11 @@ fun Base(ctl: Ctl) {
         "home" -> HomeScreen()
         "apps" -> AppsScreen()
         "cats" -> CatsScreen()
+        "shared" -> FilesScreen()
+        "network" -> NetworkScreen()
+        "monitor" -> MonitorScreen()
+        "about" -> AboutScreen()
+        "browser" -> BrowserScreen()
         else -> OtherScreen(ctl.scr)
     }
 }

@@ -6,10 +6,8 @@ import androidx.compose.runtime.Composable
 
 @Composable fun OtherScreen(s: String) = Header(s, "Coming in a later phase")
 
-@Composable fun RecIndicator() {}
 
-fun Ctl.screenshot() = toast("Screenshots arrive in a later phase")
-fun Ctl.toggleRecording() = toast("Recording arrives in a later phase")
-fun Ctl.toggleSecure() = setSecure(!D("sec").let { it is kotlinx.serialization.json.JsonPrimitive && it.content != "0" })
-fun Ctl.setSecure(on: Boolean) { set("D.sec", if (on) 1 else 0) }
 fun Ctl.tvCount(): Int = 1
+
+/** Phase 7 features (backups, sync, phone remote, server) register their actions here. */
+object FeatureHooks { var install: (Ctl) -> Unit = {} ; fun install(c: Ctl) = install.invoke(c) }

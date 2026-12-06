@@ -14,10 +14,11 @@ serialization = "1.13.0"
 coroutines = "1.11.0"
 zstd = "1.5.7-29"
 torAndroid = "0.4.9.18.1"
-jtorctl = "0.4.5.7"
 zxing = "3.5.4"
 smbj = "0.15.0"
 jsch = "2.28.9"
+iptproxy = "5.10.0"
+wireguard = "1.0.20260102"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
@@ -37,10 +38,11 @@ kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serializa
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 zstd-jni = { module = "com.github.luben:zstd-jni", version.ref = "zstd" }
 tor-android = { module = "info.guardianproject:tor-android", version.ref = "torAndroid" }
-jtorctl = { module = "info.guardianproject:jtorctl", version.ref = "jtorctl" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 smbj = { module = "com.hierynomus:smbj", version.ref = "smbj" }
 jsch = { module = "com.github.mwiede:jsch", version.ref = "jsch" }
+iptproxy = { module = "com.netzarchitekten:IPtProxy", version.ref = "iptproxy" }
+wireguard-tunnel = { module = "com.wireguard.android:tunnel", version.ref = "wireguard" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

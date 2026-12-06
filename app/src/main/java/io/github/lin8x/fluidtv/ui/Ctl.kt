@@ -118,9 +118,13 @@ class Ctl(val ctx: Context, val repo: AppRepo, private val store: Store) {
 
     // per-screen state, like the mockup's globals
     var browserUrl by mutableStateOf<String?>(null)
+    val browser = BrowserState()
+    val filesState = FilesState()
+    var filesOpen: java.io.File? = null
     /** Text typed on a hardware keyboard or the phone goes to whatever keyboard layer is open. */
     var kbInput: ((String) -> Unit)? = null
     var askRuntime: (Array<String>, () -> Unit) -> Unit = { _, f -> f() }
+    var askProjection: ((Int, android.content.Intent?) -> Unit) -> Unit = {}
     var permReturn: (() -> Unit)? = null
     var recOn by mutableStateOf(false)
     /** Settings actions that features add for themselves (backups, sync, Tor, recording...). */
@@ -139,6 +143,11 @@ class Ctl(val ctx: Context, val repo: AppRepo, private val store: Store) {
         ready = true
         launcher = { openItem(it) }
         syncExtras()
+        installSecureActs(); installCaptureActs(); acts["privdns"] = { openAndroidSettings(android.provider.Settings.ACTION_WIRELESS_SETTINGS) }
+        FeatureHooks.install(this)
+        resumeSecure()
+        scope.launch(Dispatchers.IO) { runCatching { java.io.File(io.github.lin8x.fluidtv.feature.Files.root(this@Ctl), ".trash").deleteRecursively() } }
+        if (D("autoUpd").b()) later(30_000) { io.github.lin8x.fluidtv.feature.Update.check(this, quiet = true) }
         scope.launch {
             snapshotFlow { AppState(profiles.toList(), d, onboarded) }.debounce(600).collect { st ->
                 launch(Dispatchers.IO) { runCatching { store.save(st) } }

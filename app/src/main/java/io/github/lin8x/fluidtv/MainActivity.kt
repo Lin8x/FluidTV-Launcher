@@ -20,6 +20,7 @@ class MainActivity : ComponentActivity() {
     private var panicFired = false
     private var menuDownAt = 0L
     private var pendingRt: (() -> Unit)? = null
+    private var pendingProj: ((Int, Intent?) -> Unit)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -34,6 +35,11 @@ class MainActivity : ComponentActivity() {
         })
         val rt = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { pendingRt?.invoke(); pendingRt = null }
         ctl.askRuntime = { perms, after -> pendingRt = after; rt.launch(perms) }
+        val proj = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r -> pendingProj?.invoke(r.resultCode, r.data); pendingProj = null }
+        ctl.askProjection = { cb ->
+            pendingProj = cb
+            proj.launch(getSystemService(android.media.projection.MediaProjectionManager::class.java).createScreenCaptureIntent())
+        }
         setContent { FluidRoot(ctl) }
     }
 

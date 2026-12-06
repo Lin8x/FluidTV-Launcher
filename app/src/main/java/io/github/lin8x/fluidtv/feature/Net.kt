@@ -18,6 +18,9 @@ object Net {
 
     fun open(u: URL, ctl: Ctl?, tor: Boolean = false): URLConnection {
         if (ctl != null && ctl.D("offline").b() && !u.host.endsWith(".local") && !isLan(u.host)) error("Offline mode is on")
+        // Kill switch: with Tor chosen but not ready, FluidTV's own traffic waits instead of leaking.
+        if (ctl != null && ctl.D("sec").b() && ctl.D("killsw").b() && ctl.D("via").let { it is kotlinx.serialization.json.JsonPrimitive && it.content == "Tor" } &&
+            torSocks == 0 && !u.host.endsWith(".local") && !isLan(u.host)) error("Secure connection is not ready yet")
         return u.openConnection(proxy(ctl, tor))
     }
 
