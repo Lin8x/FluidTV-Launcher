@@ -44,8 +44,11 @@ sdkm="$sdk/cmdline-tools/latest/bin/sdkmanager"; avdm="$sdk/cmdline-tools/latest
 [[ -x "$adb" ]] || die "adb not found; run ./scripts/setup.sh"
 
 if (( stop )); then
-  for s in $("$adb" devices | awk '/^emulator-/ {print $1}'); do run "$adb" -s "$s" emu kill || true; done
-  ok "Emulator stopped"; exit 0
+  n=0
+  for s in $("$adb" devices | awk '/^emulator-/ {print $1}'); do
+    [[ "$("$adb" -s "$s" emu avd name 2>/dev/null | head -n1 | tr -d '\r')" == fluidtv_* ]] && { "$adb" -s "$s" emu kill >/dev/null 2>&1 || true; n=$((n + 1)); }
+  done
+  ok "Stopped $n FluidTV emulator(s); other emulators were left running"; exit 0
 fi
 
 case "$api" in
@@ -89,19 +92,58 @@ EOF
 fi
 ok "Emulator $name (${ram} MB, 1920×1080, Google TV $api)"
 
-serial="$("$adb" devices | awk '/^emulator-/ && $2=="device" {print $1; exit}')"
-if [[ -n "$serial" ]] && (( wipe )); then run "$adb" -s "$serial" emu kill || true; sleep 3; serial=""; fi
+# Our emulator if it's already running (other emulators, like a phone one, are left alone).
+find_ours() {
+  local s
+  for s in $("$adb" devices | awk '/^emulator-/ && $2=="device" {print $1}'); do
+    [[ "$("$adb" -s "$s" emu avd name 2>/dev/null | head -n1 | tr -d '\r')" == "$name" ]] && { echo "$s"; return; }
+  done
+}
+serial="$(find_ours)"
+if [[ -n "$serial" ]]; then
+  hidden=0; pgrep -f -- "-avd $name .*-no-window" >/dev/null 2>&1 && hidden=1
+  if (( wipe )); then
+    step "Stopping it to start from a factory reset"; "$adb" -s "$serial" emu kill >/dev/null 2>&1 || true; serial=""
+  elif (( hidden && !headless )); then
+    warn "$name is already running without a window (started with --headless). Restarting it with a window."
+    "$adb" -s "$serial" emu kill >/dev/null 2>&1 || true; serial=""
+  else
+    ok "$name is already running"
+  fi
+  if [[ -z "$serial" ]]; then
+    # The old one can take up to 20 s to shut down, and holds the emulator's files until it does.
+    for _ in $(seq 1 60); do pgrep -f -- "qemu-system.*-avd $name( |$)" >/dev/null || break; sleep 1; done
+    pkill -9 -f -- "qemu-system.*-avd $name( |$)" 2>/dev/null || true; sleep 1
+    rm -f "$HOME/.android/avd/$name.avd/"*.lock 2>/dev/null || true
+  fi
+fi
 if [[ -z "$serial" ]]; then
-  step "Starting it"
   args=(-avd "$name" -no-snapshot-save -no-boot-anim -netdelay none -netspeed full)
   (( wipe )) && args+=(-wipe-data)
-  (( headless )) && args+=(-no-window -no-audio)
+  if (( headless )); then args+=(-no-window -no-audio)
+  elif [[ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
+    die "No screen to open the emulator window on (DISPLAY isn't set). Run this from a terminal on your desktop, or add --headless."
+  fi
   log="$ROOT/build/emulator-$name.log"; mkdir -p "$ROOT/build"
+  before="$("$adb" devices | awk '/^emulator-/ {print $1}' | sort)"
+  step "Starting the emulator$( (( headless )) || echo ": its window opens in a moment")"
   nohup "$emu" "${args[@]}" >"$log" 2>&1 &
-  "$adb" wait-for-device
-  serial="$("$adb" devices | awk '/^emulator-/ {print $1; exit}')"
-  for _ in $(seq 1 180); do [[ "$("$adb" -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]] && break; sleep 2; done
-  [[ "$("$adb" -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]] || die "The emulator didn't finish starting; see $log"
+  pid=$!
+  # Wait for it to show up in adb, then for Android to finish booting, saying how it's going.
+  start=$SECONDS; serial=""
+  while [[ -z "$serial" ]]; do
+    kill -0 "$pid" 2>/dev/null || { tail -n 15 "$log" >&2; die "The emulator stopped while starting. Full log: $log"; }
+    (( SECONDS - start > 120 )) && die "The emulator didn't appear in adb after 2 minutes. Log: $log"
+    serial="$(comm -13 <(echo "$before") <("$adb" devices | awk '/^emulator-/ {print $1}' | sort) | head -n1)"
+    sleep 1
+  done
+  step "Android is booting (the first start takes a minute or two)"
+  until [[ "$("$adb" -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; do
+    kill -0 "$pid" 2>/dev/null || { tail -n 15 "$log" >&2; die "The emulator stopped while booting. Full log: $log"; }
+    (( SECONDS - start > 420 )) && die "Android didn't finish booting in 7 minutes. Log: $log"
+    printf '\r  %ss…' "$((SECONDS - start))"; sleep 2
+  done
+  printf '\r'; ok "Booted in $((SECONDS - start)) s"
   # Skip Google TV's own sign-in screen: FluidTV doesn't need a Google account.
   "$adb" -s "$serial" shell settings put secure user_setup_complete 1 >/dev/null 2>&1 || true
   "$adb" -s "$serial" shell settings put global device_provisioned 1 >/dev/null 2>&1 || true
@@ -140,5 +182,6 @@ if (( restricted )); then
   a shell setprop debug.fluidtv.sideloaded 1
   ok "Accessibility for FluidTV is now blocked like a USB install; undo with: ./scripts/adb-setup.sh -"
 fi
+step "Opening FluidTV"
 run a shell am start -n "$pkg/$APP_ID.MainActivity" >/dev/null
 ok "FluidTV is open. Remote keys: arrows, Enter = OK, Esc = Back, Home. Logs: ./scripts/dev.sh android"
