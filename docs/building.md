@@ -45,6 +45,37 @@ APKs are unsigned and the script says so. Sign them with your own key to install
 Plain Gradle works too: `./gradlew assembleDebug`, with the APKs in
 `app/build/outputs/apk/debug/`.
 
+## Try it in the emulator
+
+`./scripts/emulator.sh` makes an Android TV emulator set up like an onn 4K box (Google TV 14, 2 GB,
+1920×1080, a keyboard that works like a remote), starts it, builds FluidTV and installs it:
+
+```bash
+./scripts/emulator.sh
+```
+
+| Option | What it does |
+| --- | --- |
+| `--fresh` | Clears FluidTV's data, so the first-run setup starts again |
+| `--wipe` | Starts the emulator factory-reset |
+| `--restricted` | Puts Android's "restricted setting" block on FluidTV, like a USB install, to try the Accessibility fix |
+| `--release` | Installs a release build (minified, signed with your debug key) instead of debug |
+| `--api 36` | Google TV 16 instead of 14 |
+| `--ram 1024` | A 1 GB box (Lite mode turns on by itself) |
+| `--headless` | No window |
+| `--stop` | Shuts it down |
+
+Keys: arrows, Enter = OK, Esc = Back, Home. It needs hardware virtualization (KVM on Linux); the
+first run downloads the system image (about 1 GB). Debug builds also have a test hook for things an
+emulator can't do, like holding Home for 5 seconds:
+
+```bash
+adb shell am broadcast -p io.github.lin8x.fluidtv.debug -a io.github.lin8x.fluidtv.TEST_KEY --ei code 3 --ei hold 6000
+```
+
+To set FluidTV up on a real TV from your computer (restricted settings, Accessibility, hidden
+permissions, optionally the ADB home), use `./scripts/adb-setup.sh <TV address>`.
+
 ## The server
 
 The server also builds for Linux as static binaries (amd64 and arm64):

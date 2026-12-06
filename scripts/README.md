@@ -10,6 +10,8 @@ next version are worked out.
 | `./scripts/setup.sh` | JDK 17+, the Android SDK in `~/Android/Sdk`, `local.properties`; checks Docker. No sudo |
 | `./scripts/doctor.sh` | Checks tools, versions, ports, config and the signing setup, and says how to fix each. Changes nothing |
 | `./scripts/dev.sh [android\|server]` | Install the debug build on the connected TV and stream its log, or run the server with reload |
+| `./scripts/emulator.sh [--fresh\|--wipe\|--restricted\|--release\|--stop]` | An Android TV emulator set up like an onn 4K (Google TV 14, 2 GB): creates it once, starts it, installs FluidTV. See docs/building.md |
+| `./scripts/adb-setup.sh <TV address> [--replace\|--undo]` | Sets FluidTV up on a TV from your computer: allows restricted settings, turns on Accessibility, grants hidden permissions; `--replace` makes Home always open FluidTV, `--undo` gives it back |
 | `./scripts/lint.sh` | Android lint, go vet and gofmt, bash -n and shellcheck, compose and workflow files |
 | `./scripts/format.sh` | gofmt, and shfmt if installed |
 | `./scripts/test.sh [all\|unit\|server\|scripts\|smoke]` | Unit and integration tests (crypto vectors, tampering, old backups, sync conflicts, updates, backups), the server API tests, the scripts, and a smoke test of every build |

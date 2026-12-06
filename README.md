@@ -74,6 +74,9 @@ with your PC.
   recording, a Network screen, a System monitor, and FluidTV Browser with ad and tracker blocking.
 - **Phone remote:** scan the QR code, or type the TV's address shown under it, and your phone becomes
   a remote and keyboard. Send links and files to the TV. No app, no account.
+- **A guided setup** with an animated picture for every step: your name, people, the Home button,
+  permissions (Back goes to the one before, any can be asked again), layout, look, the remote,
+  a lock, and your server and phone.
 - **Backups, sync and encryption:** see below.
 
 [Every feature →](docs/features.md)
@@ -140,10 +143,18 @@ For Android TV and Google TV boxes with Android 8.0 or newer. Pick one:
   libraries, analytics or ads, and Google Drive backups work without them (plain HTTPS with your own
   OAuth client, only once you add a Drive place). [F-Droid notes →](docs/installation.md#f-droid)
 
+### Try it on your PC first
+
+`./scripts/emulator.sh` sets up an Android TV emulator like an onn 4K box (Google TV 14, 2 GB,
+1080p), starts it and installs FluidTV. `--fresh` starts the first-run setup again, and
+`--restricted` makes Android treat FluidTV like a USB install, so you can see the Accessibility
+block below. Details in [docs/building.md](docs/building.md#try-it-in-the-emulator).
+
 ### Home button
 
-Press Home once after installing. On plain Android TV, choose FluidTV as the home app. Google TV
-hides that choice, so FluidTV offers two ways in **Settings › System › Home button**:
+Setup's **Make Home open FluidTV** step asks Android first. Plain Android TV then makes FluidTV
+the home app. Google TV shows its **Default home app** list but still opens its own launcher on
+Home, so FluidTV takes the Home button another way (**Settings › System › Home button**):
 
 - **Accessibility (no computer):** set **Method** to **Accessibility** and turn on FluidTV in
   Android's Accessibility settings. FluidTV then catches the Home button. Google TV updates have
@@ -151,17 +162,29 @@ hides that choice, so FluidTV offers two ways in **Settings › System › Home 
 - **ADB (dependable):** from a computer, make FluidTV the home app and turn off the stock launcher:
 
   ```bash
-  adb shell cmd package set-home-activity io.github.lin8x.fluidtv/io.github.lin8x.fluidtv.MainActivity
+  ./scripts/adb-setup.sh 192.168.1.50 --replace
   ```
 
-  ```bash
-  adb shell pm disable-user --user 0 com.google.android.apps.tv.launcherx
-  ```
+  `--undo` gives Home back to Google TV. Without the script, the two commands are in
+  [docs/installation.md](docs/installation.md#make-fluidtv-the-home-button).
 
-  To undo it: `adb shell pm enable com.google.android.apps.tv.launcherx`.
+**If the Accessibility switch turns itself off** (it did on the onn): Android 13 and newer block
+Accessibility for apps installed from a USB drive, a browser or a file manager ("restricted
+setting"). Phones have an "Allow restricted settings" menu; Google TV doesn't. FluidTV notices and
+shows the one-time fix, with a QR code. From a computer on the same Wi-Fi it's one command, which
+also grants the permissions some boxes hide:
 
-Some boxes hide permission screens (Usage access, Notification access, All files access);
-FluidTV shows the one-line adb command for each. [All of them →](docs/installation.md#permissions-some-tvs-hide)
+```bash
+./scripts/adb-setup.sh 192.168.1.50
+```
+
+<p align="center">
+  <img src="docs/images/screen-restricted-fix.png" width="70%" alt="FluidTV's screen Android blocked Accessibility for FluidTV: why it happens, the steps to turn on network debugging, the three adb commands, a QR code to copy them, and buttons Done, Try Android's switch anyway and Use the ADB home instead.">
+</p>
+
+**Stuck?** Hold Home for 5 seconds: FluidTV lets go of the Home button and opens the TV's own
+home screen. **Settings › System › Home button › Take the Home button back** undoes it.
+[More, including the hidden permissions →](docs/installation.md#make-fluidtv-the-home-button)
 
 ## Docker and self-hosting
 
@@ -302,6 +325,8 @@ and backups from older versions always open.
 ./scripts/build.sh server     # the server for Linux, amd64 and arm64
 ./scripts/build.sh docker     # the server image
 ./scripts/dev.sh android      # install on a connected TV and stream its log
+./scripts/emulator.sh         # an onn-like Google TV emulator with FluidTV on it
+./scripts/adb-setup.sh <TV>   # set FluidTV up on a TV from your computer
 ./scripts/test.sh             # every test
 ./scripts/check.sh            # lint and every test, like CI
 ```

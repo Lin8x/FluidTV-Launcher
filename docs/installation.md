@@ -10,6 +10,8 @@ optional and runs anywhere Docker does; see [self-hosting.md](self-hosting.md).
 - [Install with Obtainium](#install-with-obtainium)
 - [F-Droid](#f-droid)
 - [Make FluidTV the Home button](#make-fluidtv-the-home-button)
+- [Accessibility turns itself off ("restricted setting")](#accessibility-turns-itself-off-restricted-setting)
+- [Getting back to the TV's own home](#getting-back-to-the-tvs-own-home)
 - [Permissions some TVs hide](#permissions-some-tvs-hide)
 - [Uninstalling](#uninstalling)
 
@@ -84,16 +86,26 @@ other way round without uninstalling first (export a backup before you do).
 
 ## Make FluidTV the Home button
 
-**Plain Android TV:** press Home once after installing and choose FluidTV as the home app.
+Setup's **Make Home open FluidTV** step (and **Settings › System › Home button › Set FluidTV as the
+default launcher › Ask Android**) asks Android to make FluidTV the home app.
 
-**Google TV** hides that choice. Two ways:
+**Plain Android TV** says yes, and that's it.
 
-- **Accessibility (no computer).** In FluidTV, open **Settings › System › Home button**, set
-  **Method** to **Accessibility** and choose **Set FluidTV as the default launcher**, which takes
-  you to Android's Accessibility settings to turn FluidTV on. FluidTV then
-  catches the Home button and steps in front of the stock launcher. Google TV updates have broken
-  this method before.
-- **ADB (dependable).** Set FluidTV as the home activity and turn off the stock launcher:
+**Google TV** shows its **Default home app** list, but even with FluidTV picked there, Home keeps
+opening Google TV's own launcher. FluidTV notices and takes the Home button another way:
+
+- **Accessibility (no computer).** In **Settings › System › Home button**, set **Method** to
+  **Accessibility** and turn FluidTV on in Android's Accessibility settings. FluidTV then catches the
+  Home button and steps in front of the stock launcher. Google TV updates have broken this before.
+  If the switch turns itself off, see the next section.
+- **ADB (dependable).** From a computer on the same network, with the TV's Developer options and
+  Network debugging on:
+
+  ```bash
+  ./scripts/adb-setup.sh 192.168.1.50 --replace
+  ```
+
+  That makes FluidTV the home activity and turns Google TV's launcher off. By hand, it's:
 
   ```bash
   adb shell cmd package set-home-activity io.github.lin8x.fluidtv/io.github.lin8x.fluidtv.MainActivity
@@ -103,13 +115,60 @@ other way round without uninstalling first (export a backup before you do).
   adb shell pm disable-user --user 0 com.google.android.apps.tv.launcherx
   ```
 
-  To undo it:
-
-  ```bash
-  adb shell pm enable com.google.android.apps.tv.launcherx
-  ```
-
 For a debug build, use the package name `io.github.lin8x.fluidtv.debug`.
+
+## Accessibility turns itself off ("restricted setting")
+
+Android 13 and newer block Accessibility for apps installed from a file: a USB drive, a browser
+download or a file manager. On Google TV you press OK on FluidTV's Accessibility switch, Android
+asks "Use FluidTV?", you choose OK, and the switch stays off. Phones have **App info › ⋮ › Allow
+restricted settings** to lift it; Google TV's App info has no such menu.
+
+FluidTV knows how it was installed, so **Settings › System › Home button › Status** says **Blocked
+by Android** and opens the fix (setup shows it too). It takes one minute from a computer, once:
+
+```bash
+./scripts/adb-setup.sh 192.168.1.50
+```
+
+The script allows restricted settings, turns FluidTV's Accessibility service on, and grants usage,
+notification and all-files access. By hand:
+
+```bash
+adb connect 192.168.1.50:5555
+```
+
+```bash
+adb shell appops set io.github.lin8x.fluidtv ACCESS_RESTRICTED_SETTINGS allow
+```
+
+```bash
+adb shell settings put secure enabled_accessibility_services io.github.lin8x.fluidtv/io.github.lin8x.fluidtv.service.HomeService
+```
+
+```bash
+adb shell settings put secure accessibility_enabled 1
+```
+
+The first command needs **Network debugging** on (**Settings › System › Developer options**; to show
+Developer options, press OK on **Settings › System › About › Android TV OS build** seven times) and
+"Allow USB debugging?" accepted on the TV. Installs through `adb install` or an app store aren't
+blocked.
+
+## Getting back to the TV's own home
+
+If something goes wrong, **hold Home for 5 seconds**. FluidTV stops taking the Home button, stops
+being the default home app and opens the TV's own home screen. To turn it back on: open FluidTV
+from your apps, then **Settings › System › Home button › Take the Home button back**. The same
+settings page has **Return to the TV's own home**.
+
+If you used the ADB way, Google TV's launcher is turned off, so turn it back on from a computer:
+
+```bash
+./scripts/adb-setup.sh 192.168.1.50 --undo
+```
+
+or `adb shell pm enable com.google.android.apps.tv.launcherx`.
 
 ## Permissions some TVs hide
 
@@ -135,7 +194,8 @@ adb shell settings put secure enabled_accessibility_services io.github.lin8x.flu
 ## Uninstalling
 
 Make a backup first if you want to keep your settings (**Settings › System › Backup and server ›
-Back up now**). If you used the ADB Home method, turn the stock launcher back on (above). Then
+Back up now**). If you used the ADB Home method, turn the stock launcher back on
+([above](#getting-back-to-the-tvs-own-home)). Then
 uninstall FluidTV like any app (**Settings › Apps › FluidTV › Uninstall**), or:
 
 ```bash

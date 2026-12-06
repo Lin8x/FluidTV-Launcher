@@ -12,6 +12,14 @@ purpose.
   updates have broken this before, so the dependable way is ADB
   ([installation.md](installation.md#make-fluidtv-the-home-button)). On plain Android TV you pick
   FluidTV as the home app once.
+- **Default home app on Google TV.** Google TV shows its Default home app list when an app asks
+  for the Home role, but Home keeps opening its own launcher whatever you pick. FluidTV asks first
+  (it works on plain Android TV), then falls back to Accessibility or ADB.
+- **"Restricted setting".** Android 13+ blocks Accessibility for apps installed from a file, and
+  Google TV has no "Allow restricted settings" menu to lift it. Apps can't read that block (it needs
+  a system permission), so FluidTV checks how it was installed and shows the one-time ADB fix.
+- **A way back.** Holding Home for 5 seconds hands Home back to the TV's own launcher, so a
+  launcher problem never leaves you stuck.
 - **Permission screens.** Some boxes hide the screens for Usage access, Notification access, All
   files access or Accessibility. FluidTV then shows the one-line ADB command that does the same.
 - **Phone remote in other apps.** Android doesn't let an app press D-pad keys in other apps. Inside
