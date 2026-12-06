@@ -1,180 +1,361 @@
+<div align="center">
+
+<img src="docs/images/logo.svg" width="112" height="112" alt="FluidTV logo: a TV screen with a wave, on a purple-to-blue rounded square">
+
 # FluidTV Launcher
 
-An ad-free, privacy-first home screen for Android TV and Google TV, made for low-RAM boxes like the onn 4K (2 GB). No ads, no analytics, no account, no Google Play Services. Apache-2.0.
+**Your TV's home screen, without the ads.**
 
-App ID: `io.github.lin8x.fluidtv` · Kotlin, Jetpack Compose and Compose for TV · minSdk 26, targetSdk 37
+A fast, private home screen for Android TV and Google TV, made for low-RAM boxes.<br>No ads, no account, no tracking, no Google Play Services. Your apps, your look, your backups.
 
-The clickable mockup in `design/mockup/` is the spec. This app builds what it shows; where the mockup used sample data, the app uses your real apps, devices and files.
+<a href="https://github.com/Lin8x/FluidTV-Launcher/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Lin8x/FluidTV-Launcher?label=release&color=6a3cf5&style=for-the-badge"></a> <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-2fa6e8?style=for-the-badge"></a> <img alt="No ads" src="https://img.shields.io/badge/no-ads-e0467c?style=for-the-badge"> <img alt="No account, no tracking" src="https://img.shields.io/badge/no%20account-no%20tracking-25c08f?style=for-the-badge"><br><a href="https://github.com/Lin8x/FluidTV-Launcher/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/Lin8x/FluidTV-Launcher/total?label=downloads&style=flat-square"></a> <a href="https://github.com/Lin8x/FluidTV-Launcher/actions/workflows/ci.yml"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/Lin8x/FluidTV-Launcher/ci.yml?branch=main&label=CI&style=flat-square"></a> <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/github/license/Lin8x/FluidTV-Launcher?style=flat-square"></a>
 
-## Features
+<br>
 
-**Home screen**
-- Four layouts: Fluid (big top area and rows), X (flat labelled tiles), P (icons over full-screen art with category tabs), S (one big row with round shortcuts and profile avatars).
-- Your real installed apps (TV banners where apps have them), favourites, categories you can add, rename, reorder, hide and remove, and smart categories (Recently used, Recently added, Most used, Games, All apps).
-- Menu key or hold OK on any tile: favourites, move, edit icon and name (style, colour, symbol, artwork, your own photo, text on the tile, icon pack), add to category, app info, auto-start, keep in background, hide, tile size, uninstall. Back within 5 seconds undoes.
-- 14 presets (Shelf, Cards, Channels, Flat, Orbit, Console, Bubbles, Glass, Neon, Minimal, Retro, Paper, Duotone, Mirror) and your own saved presets.
-- Tiles: shape, size, corners (rounded, squircle, pill, circle, cut, leaf, sharp), shadows, borders, gloss and sheen, colour wash, grain, reflection, inner shadow, saturation and brightness; nine focus effects; progress bars for what is playing.
-- Wallpapers: ambient colour from the selected app, solid colours, gradients, a built-in landscape, your own picture; effects (stars, mesh, patterns, bokeh, aurora, snow, rain, grid) with animations; blur, dim, vignette, tint, grain.
-- Widgets in the top bar, the top area or a home row: profile, Bluetooth devices with battery, clock, notifications, weather (Open-Meteo, city only), network speed, now playing, calendar (from an iCal link), system, gaming PC (Wake-on-LAN), backup status, photo frame, secure connection.
-- "Just the wallpaper" (Left past the first tile), screensaver (photos, your background or its own, clock, date, weather, your text, burn-in shift), quick panel, search across apps, settings and the web, All apps, web apps, photos in rows.
+<a href="#android"><img src="docs/images/get-android.svg" height="56" alt="Get it for Android TV and Google TV"></a> <a href="#docker-and-self-hosting"><img src="docs/images/get-docker.svg" height="56" alt="Run the FluidTV server with Docker"></a><br><a href="https://github.com/Lin8x/FluidTV-Launcher/releases"><img src="docs/images/get-releases.svg" height="56" alt="All releases and downloads"></a>
 
-**Settings**: every group, section and row from the mockup, saved per profile or per TV, with search, per-row reset (Menu) and per-section reset.
+</div>
 
-**People and privacy**
-- Ten-step first-run setup and a replayable welcome tour.
-- Profiles: owner, Kids (Android and web apps only), Guest (everything except apps you hide), and any you add. Profile pictures: a photo from this TV, a USB drive, your phone or Android's file picker, cropped with move and zoom, or one of 8 built-in avatars; stored encrypted on the TV and included in backups. Menu on a profile in Who's watching? edits it. Who's watching? at start, default profile.
-- Lock with a PIN or password (typed twice), lock at start, after sleep or after idle time, optional erase after 10 wrong tries.
-- Decoy home with its own PIN, its own apps and look, "always start in decoy", and a panic shortcut (hold Back 3 seconds).
-- Settings encrypted at rest with an Android Keystore key; PINs stored only as salted PBKDF2 hashes; block screenshots of FluidTV; hide from recents; export your data; erase everything.
+<br>
 
-**System**
-- Files: a file manager for `Download/FluidTV` (and USB drives) with copy, move, rename, new folder, multi-select, delete with undo, details, and opening files in the right app.
-- Screenshots of any app (Accessibility, Android 11+) and screen recording (MediaProjection, H.264, the TV's own sound on Android 10+).
-- Network screen (live traffic, data today and per app, devices, settings), System monitor (memory, storage, temperature, Free up memory), About with update checks.
-- FluidTV Browser (WebView): bookmarks, ad and tracker blocking, reader view, private mode, text size, link-to-link focus or a D-pad pointer.
-- Secure connection: Tor through [Orbot](https://orbot.app) (FluidTV starts it and routes its own traffic, FluidTV Browser and web apps through Orbot's proxy; Orbot's VPN mode covers every app; FluidTV offers to install Orbot when it's missing), or your own WireGuard tunnel (from a `.conf` file or typed in), or your VPN app. Kill switch for FluidTV's own traffic.
-- Home button: the Accessibility method (no computer) and the ADB method.
+<p align="center">
+  <img src="docs/images/screen-home.png" width="900" alt="The FluidTV home screen: a top bar with profile, Bluetooth, weather, notifications and clock; a large preview of the selected app, Jellyfin, with its progress; then a Favourites row and a Continue row of colourful app tiles. Sample data from the design mockup.">
+</p>
 
-**Backups, sync and phone**
-- `.fluidbak` backups: the whole FluidTV state and your pictures, zstd-compressed and encrypted on the TV with a key only your TVs hold. Shown as a 32-word recovery key; optionally also unlockable with your PIN.
-- Encryption for backups and sync, your choice in Settings › Encryption: **Standard** (default: AES-256-GCM, PBKDF2 for the PIN), **Strong** (AES-256-GCM-SIV with a key per file, Argon2id tuned to about a second on the box, hybrid post-quantum X25519 + ML-KEM-768 when a TV joins), or **Off** (compressed only). Every file records which one it used, so older backups always open. The master key lives in the Android Keystore, in StrongBox when the box has one.
-- Backup places, as many as you like: FluidTV server, folder on the TV, USB drive, SFTP, FTP and FTPS, WebDAV, Nextcloud, SMB (Windows share), S3-compatible (Backblaze B2, Wasabi, MinIO, AWS), and Google Drive.
-- Google Drive without Google Play Services: FluidTV uses Google's device sign-in (you confirm a code on your phone) and plain HTTPS calls to the Drive API, with your own OAuth client ID. No Google library is in the app, nothing contacts Google until you add a Drive place, and FluidTV can only see the files it made (`drive.file`). Every change, daily or weekly; keep the last 5, 30 or all.
-- Several TVs in sync: per-TV encrypted change logs through your server (seconds) or a backup place (minutes); newest change wins (or this TV wins); each TV keeps its own network, VPN, Home method and storage; sync history with undo; add a TV with six words.
-- Phone remote: scan a QR and your phone opens a page served by the TV on your home network. Remote, typing into FluidTV, sending links and files, find my remote. No app, no account.
-- Share files with your PC through the server's shared folder.
+**Contents:** [Overview](#overview) · [Features](#features) · [Installation](#installation) ([Android TV and Google TV](#android) · [Docker](#docker-and-self-hosting)) · [Updating and uninstalling](#updating-and-uninstalling) · [Verifying downloads](#verifying-downloads) · [Sync](#sync) · [Backups](#backups) · [Encryption and privacy](#encryption-and-privacy) · [Building from source](#building-from-source) · [Documentation](#documentation) · [Contributing](#contributing) · [Security](#security) · [License](#license)
 
-## What Android TV does not allow (and what FluidTV does instead)
+<br>
 
-- **Home button on Google TV.** Google TV hides the "default home app" choice. FluidTV catches the Home button with its Accessibility service and steps in front of the stock launcher. Google TV updates have broken this before, so the dependable way is ADB (below). On plain Android TV you can pick FluidTV as the home app once.
-- **Permission screens.** Some boxes hide the screens for Usage access, Notification access, All files access or Accessibility. FluidTV then shows the one-line ADB command that does the same thing.
-- **Phone remote in other apps.** Android does not let an app press D-pad keys in other apps. Inside FluidTV the phone does everything; in other apps it can press Back and Home (through Accessibility). Typing from the phone goes into FluidTV's own text boxes. Mirroring phone notifications needs a phone app that does not exist yet.
-- **Tor.** FluidTV uses Orbot rather than shipping its own Tor: Orbot is maintained by the Guardian Project and keeps Tor and its bridges current. FluidTV's own connections, FluidTV Browser and web apps go through Orbot's proxy; for every app on the TV turn on Orbot's VPN mode.
-- **Kill switch.** FluidTV can stop its own traffic when Tor is not ready. For every app, turn on Android's "Always-on VPN" and "Block connections without VPN".
-- **Stopping other apps.** A home screen may only clear cached background apps. Force-stop needs ADB.
-- **Watch progress.** Android keeps other apps' "continue watching" data private, so progress bars show for whatever is playing now (from its media session).
-- **Device list.** Android does not let apps list every device on your Wi-Fi; the Devices tab shows Bluetooth devices, your router, your server and your PC.
-- **Calendar.** TV boxes have no calendar app, so the Calendar widget reads a private iCal (`.ics`) link you paste.
-- **Sleep timer.** With Accessibility on it turns the screen off; otherwise it starts the screensaver.
+# Overview
 
-### Where the app differs from the mockup on purpose
+The home screen that came with your TV box is an ad board. It fills the screen with "recommended"
+shows, slows down cheap boxes, and reports what you watch.
 
-- Updates are checked against the release's `SHA256SUMS`, and Android only installs an update signed with the same key as the installed app. There is no separate GPG check.
-- "Ask before a new app uses the internet", "random device address" and per-app blocking would need the VPN slot or system access; they are left out or point to Android's own settings.
-- Notification mirroring from phones, clipboard sharing and "wake the TV from your phone" are not built.
+FluidTV replaces it with one that's only yours:
 
-## Scripts
+- **Your apps, nothing else.** No sponsored rows, no autoplaying trailers, no account to sign in to.
+- **Fast on cheap boxes.** Built for 1–2 GB boxes like the onn 4K. The release APK is about 4 MB.
+  Lite mode turns itself on for boxes with about 1 GB of memory.
+- **Make it look like you.** Four layouts, 14 presets, tiles, wallpapers and widgets you can change
+  down to the shadow.
+- **Profiles for everyone** with their own picture, layout and look, plus a Kids profile, a Guest
+  profile, a PIN lock and a decoy home.
+- **Private by design.** No ads, analytics or Google Play Services. Backups and sync are encrypted
+  on the TV before they leave it, and Tor is one switch away through Orbot.
 
-Everything runs through `./scripts/` (see [scripts/README.md](scripts/README.md)): `setup.sh`, `doctor.sh`, `dev.sh`, `lint.sh`, `format.sh`, `test.sh`, `build.sh`, `check.sh`, `version.sh`, `status.sh`, `release.sh`, `verify.sh`, `clean.sh`, and `keys.sh` (maintainer, once). The version lives in `VERSION`; commits follow Conventional Commits; CI runs lint, tests and builds on every pull request.
+An optional **FluidTV server** (Docker) keeps encrypted backups, syncs several TVs, and shares files
+with your PC.
 
-## Build
+<br>
 
-Needs JDK 17 or newer and the Android SDK with platform `android-37.2` (Compose needs compileSdk 37.1 or newer) and build-tools 36.
+# Features
+
+<p align="center">
+  <img src="docs/images/screen-settings.png" width="49%" alt="Settings opened over the home screen: search, Appearance, Home screen, Profiles, Notifications and phone, Privacy and security, System. Sample data from the design mockup.">
+  <img src="docs/images/screen-avatars.png" width="49%" alt="Picture for Me: tabs This TV, Phone, USB drive and Avatars, with eight built-in animal avatars: Fox, Bear, Frog, Owl, Bunny, Lion, Robot and Alien. Built into FluidTV, nothing to download.">
+</p>
+<p align="center">
+  <img src="docs/images/screen-network.png" width="49%" alt="The Network screen: live traffic graph, data used today with 214 trackers blocked, the TV's address and connection, and the Secure connection switch. Sample data from the design mockup.">
+  <img src="docs/images/screen-profiles.png" width="49%" alt="Who's watching?: three profiles, Me with a frog avatar, Kids and Guest, and the hint to press Menu on a profile to change its picture.">
+</p>
+
+- **Home screen:** four layouts (Fluid, X, P, S), your real apps with TV banners, favourites and
+  categories you arrange, smart rows (Recently used, Most used, Games), and a tile menu on Menu or a
+  long press of OK, with undo.
+- **Looks:** 14 presets and your own; tile shapes, corners, shadows, gloss, reflections and nine focus
+  effects; wallpapers from colours and gradients to your own picture, with stars, aurora, snow or
+  rain.
+- **Widgets:** clock, weather (your city only), Bluetooth devices with battery, notifications, now
+  playing, network speed, calendar (iCal), photo frame, gaming PC (Wake-on-LAN) and more.
+- **Profiles:** pictures from the TV (Android's file picker or file manager), your phone, a USB drive
+  or 8 built-in avatars, with move and zoom; Kids and Guest profiles; PIN or password lock; a decoy
+  home with a panic shortcut.
+- **Built-in tools:** a file manager for `Download/FluidTV` and USB drives, screenshots and screen
+  recording, a Network screen, a System monitor, and FluidTV Browser with ad and tracker blocking.
+- **Phone remote:** scan the QR code, or type the TV's address shown under it, and your phone becomes
+  a remote and keyboard. Send links and files to the TV. No app, no account.
+- **Backups, sync and encryption:** see below.
+
+[Every feature →](docs/features.md)
+
+<br>
+
+# Installation
+
+Free. No account. No ads. Pick where to install it.
+
+<p align="center">
+  <a href="#android"><img src="docs/images/get-android.svg" height="60" alt="Get it for Android TV and Google TV"></a>
+  <a href="#docker-and-self-hosting"><img src="docs/images/get-docker.svg" height="60" alt="Run the FluidTV server with Docker"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Lin8x/FluidTV-Launcher/releases"><img src="docs/images/get-releases.svg" height="60" alt="All releases and downloads"></a>
+</p>
+
+<p align="center">
+  <a href="#obtainium"><img src="docs/images/get-obtainium.svg" height="60" alt="Get it with Obtainium"></a>
+  <a href="#f-droid"><img src="docs/images/store-fdroid.svg" height="60" alt="Coming soon to F-Droid"></a>
+</p>
+
+## Android
+
+For Android TV and Google TV boxes with Android 8.0 or newer. Pick one:
+
+<p align="center">
+  <a href="https://github.com/Lin8x/FluidTV-Launcher/releases/latest/download/FluidTV-universal.apk"><img src="docs/images/get-github.svg" height="60" alt="Download the APK from GitHub"></a>
+  <a href="#obtainium"><img src="docs/images/get-obtainium.svg" height="60" alt="Get it with Obtainium"></a>
+</p>
+
+- **From GitHub:** download the APK for your box, copy it to a USB drive (or download it on the TV),
+  and open it with a file manager on the TV. Allow that app to install unknown apps if the TV asks.
+  - [`FluidTV-universal.apk`](https://github.com/Lin8x/FluidTV-Launcher/releases/latest/download/FluidTV-universal.apk) works on any box. Pick it if you aren't sure.
+  - [`FluidTV-arm64-v8a.apk`](https://github.com/Lin8x/FluidTV-Launcher/releases/latest/download/FluidTV-arm64-v8a.apk) for 64-bit systems, smaller.
+  - [`FluidTV-armeabi-v7a.apk`](https://github.com/Lin8x/FluidTV-Launcher/releases/latest/download/FluidTV-armeabi-v7a.apk) for 32-bit systems (many low-RAM boxes), smaller.
+  - [`FluidTV-x86_64.apk`](https://github.com/Lin8x/FluidTV-Launcher/releases/latest/download/FluidTV-x86_64.apk) for the Android TV emulator.
+- **With adb from a computer:** turn on **Developer options › USB debugging** (and **Network
+  debugging**) on the TV (press OK seven times on **Settings › System › About › Android TV OS
+  build**), then:
+
+  ```bash
+  adb connect 192.168.1.50:5555
+  ```
+
+  ```bash
+  adb shell getprop ro.product.cpu.abi
+  ```
+
+  ```bash
+  adb install -r FluidTV-arm64-v8a.apk
+  ```
+
+  Use the APK that matches what the second command prints (`arm64-v8a` or `armeabi-v7a`).
+- <a id="obtainium"></a>**With Obtainium:** [Obtainium](https://github.com/ImranR98/Obtainium)
+  installs FluidTV from GitHub and keeps it updated. In Obtainium choose **Add app**, paste
+  `https://github.com/Lin8x/FluidTV-Launcher`, and set **Filter APKs by regular expression** to
+  `^FluidTV-universal\.apk$`. Or open
+  [this link](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.lin8x.fluidtv%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FLin8x%2FFluidTV-Launcher%22%2C%22author%22%3A%22Lin8x%22%2C%22name%22%3A%22FluidTV%20Launcher%22%2C%22additionalSettings%22%3A%22%7B%5C%22apkFilterRegEx%5C%22%3A%20%5C%22%5EFluidTV-universal%5C%5C%5C%5C.apk%24%5C%22%7D%22%7D)
+  on a device with Obtainium (it goes through a page on Obtainium's website).
+- <a id="f-droid"></a>**F-Droid:** coming soon. FluidTV has no Google Play Services, Google
+  libraries, analytics or ads, and Google Drive backups work without them (plain HTTPS with your own
+  OAuth client, only once you add a Drive place). [F-Droid notes →](docs/installation.md#f-droid)
+
+### Home button
+
+Press Home once after installing. On plain Android TV, choose FluidTV as the home app. Google TV
+hides that choice, so FluidTV offers two ways in **Settings › System › Home button**:
+
+- **Accessibility (no computer):** set **Method** to **Accessibility** and turn on FluidTV in
+  Android's Accessibility settings. FluidTV then catches the Home button. Google TV updates have
+  broken this before.
+- **ADB (dependable):** from a computer, make FluidTV the home app and turn off the stock launcher:
+
+  ```bash
+  adb shell cmd package set-home-activity io.github.lin8x.fluidtv/io.github.lin8x.fluidtv.MainActivity
+  ```
+
+  ```bash
+  adb shell pm disable-user --user 0 com.google.android.apps.tv.launcherx
+  ```
+
+  To undo it: `adb shell pm enable com.google.android.apps.tv.launcherx`.
+
+Some boxes hide permission screens (Usage access, Notification access, All files access);
+FluidTV shows the one-line adb command for each. [All of them →](docs/installation.md#permissions-some-tvs-hide)
+
+## Docker and self-hosting
+
+The FluidTV server is optional. It keeps your TVs' encrypted backups, syncs several TVs in about a
+second, shares a folder with your PC, and can fetch weather and updates for your TVs. It never sees
+anything unencrypted. Runs anywhere Docker does, amd64 and arm64 (a Raspberry Pi is plenty).
+
+<p align="center">
+  <a href="docs/self-hosting.md"><img src="docs/images/get-docker.svg" height="60" alt="Run the FluidTV server with Docker"></a>
+  <a href="https://github.com/Lin8x/FluidTV-Launcher/releases/latest"><img src="docs/images/get-github.svg" height="60" alt="Download the server binaries from GitHub"></a>
+</p>
+
+- **Docker Compose:** save [`server/docker-compose.yml`](server/docker-compose.yml) as
+  `compose.yaml`, then:
+
+  ```bash
+  docker compose up -d
+  ```
+
+  ```bash
+  docker compose logs fluidtv
+  ```
+
+  The log shows the **server code** later TVs need. On the TV: **Settings › System › Backup and
+  server › Your FluidTV server › Find it on my network**.
+- **docker run:**
+
+  ```bash
+  docker run -d --name fluidtv-server --restart unless-stopped --network host -v fluidtv-data:/data ghcr.io/lin8x/fluidtv-launcher:latest
+  ```
+
+  Host networking lets TVs find the server by themselves. Without it, use `-p 8686:8686` and type
+  the server's address on the TV.
+- **Portainer:** **Stacks › Add stack › Web editor**, paste the compose file, and deploy.
+- **Without Docker:** static Linux binaries,
+  [`fluidtv-server-linux-amd64`](https://github.com/Lin8x/FluidTV-Launcher/releases/latest/download/fluidtv-server-linux-amd64)
+  and
+  [`fluidtv-server-linux-arm64`](https://github.com/Lin8x/FluidTV-Launcher/releases/latest/download/fluidtv-server-linux-arm64).
+- **Health check:** the image has a Docker `HEALTHCHECK`, so `docker ps` shows `healthy`; monitors
+  can use `GET http://<server>:8686/api/ping`.
+
+The dashboard is at `http://<server>:8686/`. [Full self-hosting guide →](docs/self-hosting.md)
+
+## Updating and uninstalling
+
+- **The app:** **Settings › System › About and updates** checks GitHub (or your own server, or
+  F-Droid once it's listed), optionally once a day and optionally through Tor. Every download is
+  checked against the release's signed checksums, and Android installs only updates signed with the
+  same key. Obtainium and `adb install -r` work too. [More →](docs/updating.md)
+- **The server:** `docker compose pull && docker compose up -d`. Its data stays in the
+  `fluidtv-data` volume.
+- **Uninstalling:** make a backup first if you want your settings. If you used the ADB Home method,
+  run `adb shell pm enable com.google.android.apps.tv.launcherx`, then uninstall FluidTV like any
+  app (or `adb uninstall io.github.lin8x.fluidtv`). For the server, `docker compose down`; adding
+  `-v` also deletes its data, which can't be undone.
+
+<br>
+
+# Verifying downloads
+
+Every release is built and signed by GitHub Actions:
+
+- `SHA256SUMS` lists every file and is signed with the OpenPGP release key "FluidTV Launcher
+  Releases" ([docs/release-key.asc](docs/release-key.asc)), fingerprint
+  `4C91 C21A 61E0 B3EA 1EF9  2229 9374 D3E3 1E70 7A2F`.
+- APKs are signed with the certificate whose SHA-256 is
+  `DC:51:93:32:BC:E5:8D:D9:15:BB:67:46:2D:B6:67:1E:46:E8:3A:57:F6:D4:35:3F:77:9D:A0:2D:E6:FC:37:16`.
+- The server image is signed with Sigstore cosign (keyless) by the release workflow.
 
 ```bash
-./gradlew assembleDebug
-```
-
-APKs land in `app/build/outputs/apk/debug/`:
-
-- `app-arm64-v8a-debug.apk` for 64-bit boxes
-- `app-armeabi-v7a-debug.apk` for boxes with a 32-bit system (check below)
-- `app-universal-debug.apk` for any box (larger)
-
-The debug build has the app ID `io.github.lin8x.fluidtv.debug`, so it installs next to a release build. A release build (`./gradlew assembleRelease`) is minified and needs your own signing key.
-
-The APK is about 21 MB per ABI. The largest parts are WireGuard's native library (about 3 MB, only loaded when used) and BouncyCastle (shrunk in release builds).
-
-## Install with adb
-
-On the TV: Settings › System › About, press OK on "Android TV OS build" seven times, then Developer options › USB debugging (and Network debugging) on.
-
-```bash
-adb connect 192.168.1.50:5555
+./scripts/verify.sh FluidTV-arm64-v8a.apk
 ```
 
 ```bash
-adb shell getprop ro.product.cpu.abi
+./scripts/verify.sh --image ghcr.io/lin8x/fluidtv-launcher:latest
 ```
+
+[How to check any download, by hand too →](docs/verify.md)
+
+<br>
+
+# Sync
+
+Several TVs can share one setup. Change something on one and the others follow, in about a second
+through your server or within a couple of minutes through a backup place such as a NAS.
+
+- **Add another TV** with six words, typed on the new TV during setup.
+- **Choose what syncs.** Each TV keeps its own Wi-Fi and VPN, Home button method, storage and name.
+- **Conflicts are handled:** different changes merge; for the same thing, the newest change wins
+  (or "this TV wins"), and the other version stays in **Sync history**, where you can undo it.
+- **End-to-end encrypted** with a key only your TVs have. The server only passes ciphertext along.
+
+[How sync works →](docs/backups.md#sync-between-tvs)
+
+# Backups
+
+One small `.fluidbak` file with everything (profiles and pictures, layouts, looks, settings),
+compressed and encrypted on the TV, on every change, daily or weekly. Keep the last 5, the last 30
+or all of them.
+
+Send them to as many places as you like, each with **Test connection**: your FluidTV server, a
+folder on the TV, a USB drive, SFTP, **FTP and FTPS**, WebDAV and Nextcloud, SMB (Windows shares
+and NAS), S3-compatible storage (Backblaze B2, Wasabi, MinIO, AWS) and **Google Drive**, which works
+without Google Play Services. A 32-word recovery key (or your PIN) opens your backups on a new TV,
+and backups from older versions always open.
+
+[Backups and restoring →](docs/backups.md)
+
+# Encryption and privacy
+
+- **Your choice of encryption** for backups and sync, in **Settings › Privacy and security ›
+  Encryption**:
+  - **Standard** (the default): AES-256-GCM.
+  - **Strong:** AES-256-GCM-SIV with a new key for every file, Argon2id tuned to about a second on
+    your box, and post-quantum hybrid X25519 + ML-KEM-768 keys when a TV joins.
+  - **Off:** compressed only, for backups that stay on your own disks.
+
+  Every file records which one it used. Keys live in the Android Keystore, in StrongBox when the box
+  has one. [Algorithms, keys and file format →](docs/encryption.md)
+- **Tor through [Orbot](https://orbot.app).** FluidTV detects Orbot, offers to install it, starts
+  it, and sends its own traffic, FluidTV Browser and web apps through it. A kill switch stops
+  FluidTV's traffic if Tor isn't ready; Orbot's VPN mode covers every app. WireGuard and your own VPN
+  app work too.
+- **No telemetry.** No analytics, ads, crash-reporting services or Google Play Services. Weather sends
+  your city only; update checks are off until you turn them on; crash logs go only to your own server
+  or a file, and only if you ask. **Offline mode** turns off everything that leaves your home network.
+
+[Everything that leaves your TV, and when →](docs/privacy.md)
+
+<br>
+
+# Building from source
 
 ```bash
-adb install -r app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
+./scripts/setup.sh            # JDK 17+ and the Android SDK, no sudo
+./scripts/doctor.sh           # checks your setup and says how to fix anything missing
+./scripts/build.sh android    # the APKs, into dist/
+./scripts/build.sh server     # the server for Linux, amd64 and arm64
+./scripts/build.sh docker     # the server image
+./scripts/dev.sh android      # install on a connected TV and stream its log
+./scripts/test.sh             # every test
+./scripts/check.sh            # lint and every test, like CI
 ```
 
-Use the `armeabi-v7a` APK if the second command prints `armeabi-v7a`.
+The server also builds as static Linux binaries (amd64 and arm64). More in
+[docs/building.md](docs/building.md) and [scripts/README.md](scripts/README.md).
 
-### Home button, the ADB way (Google TV)
+# Documentation
 
-```bash
-adb shell cmd package set-home-activity io.github.lin8x.fluidtv.debug/io.github.lin8x.fluidtv.MainActivity
-```
+| | |
+|---|---|
+| 📺 [Features](docs/features.md) | Everything FluidTV does |
+| 📦 [Installation](docs/installation.md) | Every way to install it, the Home button, hidden permissions, uninstalling |
+| 🔄 [Updating](docs/updating.md) | Updates for the app and the server, channels, going back |
+| 💾 [Backups and sync](docs/backups.md) | Backup places, Google Drive, restoring, sync between TVs |
+| 🏠 [Self-hosting](docs/self-hosting.md) | The FluidTV server: Compose, Portainer, binaries, settings |
+| 🛡️ [Privacy](docs/privacy.md) | What leaves your TV, and when; Tor through Orbot |
+| 🔐 [Encryption](docs/encryption.md) | Algorithms, keys, file format, known gaps |
+| ✅ [Verifying downloads](docs/verify.md) | Fingerprints, checksums and signatures |
+| 🧱 [Building from source](docs/building.md) | Building, testing, project layout |
+| 🧭 [Design decisions](docs/decisions.md) | What Android TV doesn't allow, and why things are the way they are |
+| 📝 [Changelog](CHANGELOG.md) | What changed in each version |
 
-```bash
-adb shell pm disable-user --user 0 com.google.android.apps.tv.launcherx
-```
+The clickable mockup the app is built from is in [design/mockup/](design/mockup/).
 
-To undo it: `adb shell pm enable com.google.android.apps.tv.launcherx`. For a release build drop `.debug` from the package name.
+Built with <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-7F52FF?logo=kotlin&logoColor=white"> <img alt="Jetpack Compose" src="https://img.shields.io/badge/Jetpack%20Compose-4285F4?logo=jetpackcompose&logoColor=white"> <img alt="Go" src="https://img.shields.io/badge/Go-00ADD8?logo=go&logoColor=white"> <img alt="Docker" src="https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white">
 
-### Permissions some TVs hide
+# Contributing
 
-```bash
-adb shell appops set io.github.lin8x.fluidtv.debug GET_USAGE_STATS allow
-```
+Everyone is welcome, and you don't have to write code to help.
 
-```bash
-adb shell cmd notification allow_listener io.github.lin8x.fluidtv.debug/io.github.lin8x.fluidtv.service.NotifListener
-```
+| | |
+|---|---|
+| 🐛 **Report a bug** | [Open an issue](https://github.com/Lin8x/FluidTV-Launcher/issues/new/choose) with what you did and what happened. |
+| 💡 **Suggest an idea** | [Open an issue](https://github.com/Lin8x/FluidTV-Launcher/issues/new/choose) and tell us what you'd like. |
+| 📺 **Test on your TV box** | Try new releases and tell us what works on your box: the Home button, Orbot, backup places. |
+| 🧑‍💻 **Write code** | Fix a bug or build a feature, then open a pull request. |
 
-```bash
-adb shell appops set io.github.lin8x.fluidtv.debug MANAGE_EXTERNAL_STORAGE allow
-```
+Fork the repo, run `./scripts/setup.sh`, make your change, run `./scripts/check.sh`, and open a pull
+request (add a screenshot for screen changes, with made-up data). Read
+[CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md).
 
-```bash
-adb shell settings put secure enabled_accessibility_services io.github.lin8x.fluidtv.debug/io.github.lin8x.fluidtv.service.HomeService
-```
+# Security
 
-## The FluidTV server (optional)
+Found a security problem? Please report it privately, as described in [SECURITY.md](SECURITY.md).
+FluidTV has no telemetry and no crash-reporting service.
 
-A small Go service in `server/` that stores encrypted backups, relays encrypted sync changes between your TVs, hands a new TV its join ticket, shares a folder with your PC, and can fetch weather and update lists for your TVs. It never sees anything unencrypted.
+# License
 
-```bash
-cd server && docker compose up -d
-```
+FluidTV Launcher is free and open source under the [Apache License 2.0](LICENSE). Third-party
+notices: [NOTICE](NOTICE).
 
-```bash
-docker compose logs fluidtv
-```
-
-The log shows the server code. The first TV connects without it; later TVs ask for it. The dashboard at `http://<server>:8686/` shows the code after you type it once, lists TVs and backups, and lets you send files to your TVs. The compose file uses host networking so TVs find the server by themselves (mDNS `_fluidtv._tcp`); without it, publish port 8686 and type the address on the TV.
-
-API in short: `/api/ping`, `/api/register`, `/api/backups[/name]`, `/api/sync/{group}/{tv|tvs|log}`, `/api/join/{ticket}`, `/api/files[/raw]`, `/api/weather[/geo]`, `/api/update/releases`, `/api/crash`.
-
-## F-Droid notes
-
-- No Google Play Services, Firebase, Google libraries, analytics, ads or crash reporters. Google Drive backups use plain HTTPS and the user's own OAuth client, and only once a Drive place is added. `dependenciesInfo` is turned off so the APK carries no Google-signed dependency blob.
-- All dependencies are free software from Google Maven and Maven Central: AndroidX and Compose, Coil, kotlinx, ZXing, BouncyCastle, WireGuard tunnel, zstd-jni, JSch, SMBJ, Apache Commons Net.
-- Native libraries (WireGuard, zstd) come as prebuilt AARs from Maven Central. F-Droid may want them built from source; that is the main work left for an F-Droid submission. Tor is not bundled (Orbot is on F-Droid).
-- `QUERY_ALL_PACKAGES` and `MANAGE_EXTERNAL_STORAGE` are used because a launcher has to list every app and a file manager has to see its folder.
-- Bundled: Plus Jakarta Sans (SIL OFL 1.1).
-
-## Project layout
-
-```
-app/src/main/java/io/github/lin8x/fluidtv/
-  data/      settings as JSON trees, defaults and presets, encrypted store, apps, icon packs, crypto
-  ui/        controller, theme, focus system, home modes, tiles, widgets, settings, onboarding, screens
-  feature/   live data, Tor, VPN, backups and places, sync, phone remote, files, capture, updates
-  service/   Accessibility (Home button), notification listener, screen recording
-server/      Go companion server, Dockerfile, docker-compose.yml
-design/      the HTML mockup (the spec)
-```
-
-Settings use the mockup's dotted keys (`e.shadow`, `pb.style`, `D.lockOn`), so presets, per-row resets and sync changes all work on the same paths.
-
-## Tested
-
-On a Google TV emulator (Android 16, x86_64): first-run setup, home with real apps, D-pad focus and focus memory, tile menu by holding OK, settings navigation and live theme changes, Who's watching?, Files, Network, System monitor, About, Browser and Phone screens; connecting to the Docker server with the server code, an encrypted backup to it (checked: unreadable ciphertext with the FLUIDBAK header), restoring that backup, and the phone remote (pairing, keys, file upload into Files › From phone). The server API was tested with curl (registration and server code, backups and pruning, sync log, auth, path traversal).
-
-`./scripts/test.sh` runs 32 JVM tests (RFC and NIST known-answer vectors for AES-GCM, AES-GCM-SIV, Argon2id, X25519 and PBKDF2; tampered data and wrong passphrases rejected; v1 backups still readable; sync conflicts: offline edits, delete versus edit, clock skew, duplicates, restart mid-sync; update and backup rules), the server's Go tests, the scripts, and a smoke test of every APK and the server image.
-
-Not yet tried on real hardware: the Home-button takeover on a real Google TV, Orbot, Google Drive, FTP, WireGuard, screen recording with sound, SFTP/SMB/WebDAV/S3 places, and sync between two real TVs.
+<div align="center">
+<br>
+<img src="docs/images/logo.svg" width="40" alt=""><br>
+<sub>Made for everyone tired of ads on their TV.</sub>
+</div>
