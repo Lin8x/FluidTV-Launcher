@@ -76,7 +76,7 @@ fun Ctl.bkNow(only: Int? = null) {
                 runCatching {
                     val d = Dests.of(this@bkNow, bkPlaces()[i]); d.put(name, data)
                     val keep = Backup.keepCount(this@bkNow)
-                    if (keep < Int.MAX_VALUE && bkPlaces()[i]["type"].s() != "Fluid server") d.list().filter { it.first.endsWith(".fluidbak") }.drop(keep).forEach { runCatching { d.delete(it.first) } }
+                    if (bkPlaces()[i]["type"].s() != "Fluid server") io.github.lin8x.fluidtv.data.BackupRules.prune(d.list().map { it.first }, keep).forEach { runCatching { d.delete(it) } }
                 }
             }
             updateBkPlace(i) { it.put("st", if (r.isSuccess) "ok" else "fail").put("last", System.currentTimeMillis()).put("err", r.exceptionOrNull()?.message ?: "") }
@@ -152,9 +152,9 @@ fun Ctl.installBackupActs() {
     }
     scope.launch {
         while (true) {
-            kotlinx.coroutines.delay(3_600_000)
-            val every = when (D("backup").s()) { "Daily" -> 86_400_000L; "Weekly" -> 7 * 86_400_000L; else -> 0L }
-            if (every > 0 && System.currentTimeMillis() - D("bkLast").l(0) > every && bkPlaces().any { it["on"].b() }) bkNow()
+            kotlinx.coroutines.delay(60_000)   // first check soon after start-up, so a missed run is caught up
+            if (io.github.lin8x.fluidtv.data.BackupRules.due(D("backup").s(), D("bkLast").l(0), System.currentTimeMillis()) && bkPlaces().any { it["on"].b() }) bkNow()
+            kotlinx.coroutines.delay(3_540_000)
         }
     }
 }

@@ -30,12 +30,7 @@ object Update {
     var latest by mutableStateOf<Rel?>(null)
     var state by mutableStateOf("Not checked yet")
 
-    private fun newer(a: String, b: String): Boolean {
-        val x = a.removePrefix("v").split('.', '-').mapNotNull { it.toIntOrNull() }
-        val y = b.removePrefix("v").split('.', '-').mapNotNull { it.toIntOrNull() }
-        for (i in 0 until maxOf(x.size, y.size)) { val p = x.getOrElse(i) { 0 }; val q = y.getOrElse(i) { 0 }; if (p != q) return p > q }
-        return false
-    }
+    private fun newer(a: String, b: String) = io.github.lin8x.fluidtv.data.UpdateRules.newer(a, b)
 
     fun check(ctl: Ctl, quiet: Boolean = false) {
         when (ctl.D("updSrc").s()) {
@@ -75,12 +70,8 @@ object Update {
                     val tor = ctl.D("updTor").b()
                     val f = File(ctl.ctx.cacheDir, "update.apk")
                     Net.open(URL(url), ctl, tor).getInputStream().use { i -> f.outputStream().use { i.copyTo(it) } }
-                    if (rel.sums != null) {
-                        val sums = get(ctl, rel.sums, tor)
-                        val want = sums.lines().firstOrNull { it.trim().endsWith(url.substringAfterLast('/')) }?.trim()?.split(Regex("\\s+"))?.firstOrNull()?.lowercase()
-                        val got = Crypto.hex(java.security.MessageDigest.getInstance("SHA-256").digest(f.readBytes()))
-                        if (want == null || want != got) { f.delete(); error("The download does not match SHA256SUMS") }
-                    }
+                    val sums = get(ctl, rel.sums ?: error("The release has no SHA256SUMS, so it can't be checked"), tor)
+                    if (!io.github.lin8x.fluidtv.data.UpdateRules.matchesSums(sums, url.substringAfterLast('/'), f.readBytes())) { f.delete(); error("The download does not match SHA256SUMS") }
                     f
                 }
             }

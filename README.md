@@ -32,12 +32,14 @@ The clickable mockup in `design/mockup/` is the spec. This app builds what it sh
 - Screenshots of any app (Accessibility, Android 11+) and screen recording (MediaProjection, H.264, the TV's own sound on Android 10+).
 - Network screen (live traffic, data today and per app, devices, settings), System monitor (memory, storage, temperature, Free up memory), About with update checks.
 - FluidTV Browser (WebView): bookmarks, ad and tracker blocking, reader view, private mode, text size, link-to-link focus or a D-pad pointer.
-- Secure connection: built-in Tor (tor-android) with obfs4 and Snowflake bridges, or your own WireGuard tunnel (from a `.conf` file or typed in), or your VPN app. Kill switch for FluidTV's own traffic.
+- Secure connection: Tor through [Orbot](https://orbot.app) (FluidTV starts it and routes its own traffic, FluidTV Browser and web apps through Orbot's proxy; Orbot's VPN mode covers every app; FluidTV offers to install Orbot when it's missing), or your own WireGuard tunnel (from a `.conf` file or typed in), or your VPN app. Kill switch for FluidTV's own traffic.
 - Home button: the Accessibility method (no computer) and the ADB method.
 
 **Backups, sync and phone**
-- `.fluidbak` backups: the whole FluidTV state and your pictures, zstd-compressed, AES-256-GCM encrypted on the TV with a key only your TVs hold. Shown as a 32-word recovery key; optionally also unlockable with your PIN.
-- Backup places, as many as you like: FluidTV server, folder on the TV, USB drive, SFTP, WebDAV, Nextcloud, SMB (Windows share), S3-compatible (Backblaze B2, Wasabi, MinIO, AWS). Every change, daily or weekly; keep the last 5, 30 or all.
+- `.fluidbak` backups: the whole FluidTV state and your pictures, zstd-compressed and encrypted on the TV with a key only your TVs hold. Shown as a 32-word recovery key; optionally also unlockable with your PIN.
+- Encryption for backups and sync, your choice in Settings › Encryption: **Standard** (default: AES-256-GCM, PBKDF2 for the PIN), **Strong** (AES-256-GCM-SIV with a key per file, Argon2id tuned to about a second on the box, hybrid post-quantum X25519 + ML-KEM-768 when a TV joins), or **Off** (compressed only). Every file records which one it used, so older backups always open. The master key lives in the Android Keystore, in StrongBox when the box has one.
+- Backup places, as many as you like: FluidTV server, folder on the TV, USB drive, SFTP, FTP and FTPS, WebDAV, Nextcloud, SMB (Windows share), S3-compatible (Backblaze B2, Wasabi, MinIO, AWS), and Google Drive.
+- Google Drive without Google Play Services: FluidTV uses Google's device sign-in (you confirm a code on your phone) and plain HTTPS calls to the Drive API, with your own OAuth client ID. No Google library is in the app, nothing contacts Google until you add a Drive place, and FluidTV can only see the files it made (`drive.file`). Every change, daily or weekly; keep the last 5, 30 or all.
 - Several TVs in sync: per-TV encrypted change logs through your server (seconds) or a backup place (minutes); newest change wins (or this TV wins); each TV keeps its own network, VPN, Home method and storage; sync history with undo; add a TV with six words.
 - Phone remote: scan a QR and your phone opens a page served by the TV on your home network. Remote, typing into FluidTV, sending links and files, find my remote. No app, no account.
 - Share files with your PC through the server's shared folder.
@@ -47,7 +49,7 @@ The clickable mockup in `design/mockup/` is the spec. This app builds what it sh
 - **Home button on Google TV.** Google TV hides the "default home app" choice. FluidTV catches the Home button with its Accessibility service and steps in front of the stock launcher. Google TV updates have broken this before, so the dependable way is ADB (below). On plain Android TV you can pick FluidTV as the home app once.
 - **Permission screens.** Some boxes hide the screens for Usage access, Notification access, All files access or Accessibility. FluidTV then shows the one-line ADB command that does the same thing.
 - **Phone remote in other apps.** Android does not let an app press D-pad keys in other apps. Inside FluidTV the phone does everything; in other apps it can press Back and Home (through Accessibility). Typing from the phone goes into FluidTV's own text boxes. Mirroring phone notifications needs a phone app that does not exist yet.
-- **Tor for the whole TV.** Built-in Tor carries FluidTV's own connections, FluidTV Browser and web apps. Sending every other app through Tor would need Android's one VPN slot plus a tun2socks layer; for the whole TV use "My VPN" (WireGuard) or Orbot.
+- **Tor.** FluidTV uses Orbot rather than shipping its own Tor: Orbot is maintained by the Guardian Project and keeps Tor and its bridges current. FluidTV's own connections, FluidTV Browser and web apps go through Orbot's proxy; for every app on the TV turn on Orbot's VPN mode.
 - **Kill switch.** FluidTV can stop its own traffic when Tor is not ready. For every app, turn on Android's "Always-on VPN" and "Block connections without VPN".
 - **Stopping other apps.** A home screen may only clear cached background apps. Force-stop needs ADB.
 - **Watch progress.** Android keeps other apps' "continue watching" data private, so progress bars show for whatever is playing now (from its media session).
@@ -57,10 +59,13 @@ The clickable mockup in `design/mockup/` is the spec. This app builds what it sh
 
 ### Where the app differs from the mockup on purpose
 
-- Encryption is AES-256-GCM with a random 256-bit group key (symmetric keys keep their strength against known quantum attacks) rather than ML-KEM-768 with X25519, and PIN stretching uses PBKDF2-HMAC-SHA256 (built into Android) rather than Argon2id, to avoid a large crypto library on 1 GB boxes.
 - Updates are checked against the release's `SHA256SUMS`, and Android only installs an update signed with the same key as the installed app. There is no separate GPG check.
 - "Ask before a new app uses the internet", "random device address" and per-app blocking would need the VPN slot or system access; they are left out or point to Android's own settings.
-- Google Drive and FTP backup places are left out (no Google services; FTP is unencrypted). Notification mirroring from phones, clipboard sharing and "wake the TV from your phone" are not built.
+- Notification mirroring from phones, clipboard sharing and "wake the TV from your phone" are not built.
+
+## Scripts
+
+Everything runs through `./scripts/` (see [scripts/README.md](scripts/README.md)): `setup.sh`, `doctor.sh`, `dev.sh`, `lint.sh`, `format.sh`, `test.sh`, `build.sh`, `check.sh`, `version.sh`, `status.sh`, `release.sh`, `verify.sh`, `clean.sh`, and `keys.sh` (maintainer, once). The version lives in `VERSION`; commits follow Conventional Commits; CI runs lint, tests and builds on every pull request.
 
 ## Build
 
@@ -78,7 +83,7 @@ APKs land in `app/build/outputs/apk/debug/`:
 
 The debug build has the app ID `io.github.lin8x.fluidtv.debug`, so it installs next to a release build. A release build (`./gradlew assembleRelease`) is minified and needs your own signing key.
 
-The APK is about 38 MB per ABI. Most of that is native code that is only loaded when used: Tor (7 MB), the obfs4 and Snowflake bridges (25 MB) and WireGuard (3 MB).
+The APK is about 21 MB per ABI. The largest parts are WireGuard's native library (about 3 MB, only loaded when used) and BouncyCastle (shrunk in release builds).
 
 ## Install with adb
 
@@ -146,11 +151,11 @@ API in short: `/api/ping`, `/api/register`, `/api/backups[/name]`, `/api/sync/{g
 
 ## F-Droid notes
 
-- No Google Play Services, Firebase, analytics, ads or crash reporters. `dependenciesInfo` is turned off so the APK carries no Google-signed dependency blob.
-- All dependencies are free software from Google Maven and Maven Central: AndroidX and Compose, Coil, kotlinx, ZXing, tor-android and IPtProxy (Guardian Project / Netzarchitekten), WireGuard tunnel, zstd-jni, JSch, SMBJ.
-- Native libraries (Tor, IPtProxy, WireGuard, zstd) come as prebuilt AARs from Maven Central. F-Droid may want them built from source (as Orbot does with srclibs); that is the main work left for an F-Droid submission.
+- No Google Play Services, Firebase, Google libraries, analytics, ads or crash reporters. Google Drive backups use plain HTTPS and the user's own OAuth client, and only once a Drive place is added. `dependenciesInfo` is turned off so the APK carries no Google-signed dependency blob.
+- All dependencies are free software from Google Maven and Maven Central: AndroidX and Compose, Coil, kotlinx, ZXing, BouncyCastle, WireGuard tunnel, zstd-jni, JSch, SMBJ, Apache Commons Net.
+- Native libraries (WireGuard, zstd) come as prebuilt AARs from Maven Central. F-Droid may want them built from source; that is the main work left for an F-Droid submission. Tor is not bundled (Orbot is on F-Droid).
 - `QUERY_ALL_PACKAGES` and `MANAGE_EXTERNAL_STORAGE` are used because a launcher has to list every app and a file manager has to see its folder.
-- Bundled: Plus Jakarta Sans (SIL OFL 1.1) and Tor's published default bridge lines (`assets/bridges.json`).
+- Bundled: Plus Jakarta Sans (SIL OFL 1.1).
 
 ## Project layout
 
@@ -170,4 +175,6 @@ Settings use the mockup's dotted keys (`e.shadow`, `pb.style`, `D.lockOn`), so p
 
 On a Google TV emulator (Android 16, x86_64): first-run setup, home with real apps, D-pad focus and focus memory, tile menu by holding OK, settings navigation and live theme changes, Who's watching?, Files, Network, System monitor, About, Browser and Phone screens; connecting to the Docker server with the server code, an encrypted backup to it (checked: unreadable ciphertext with the FLUIDBAK header), restoring that backup, and the phone remote (pairing, keys, file upload into Files › From phone). The server API was tested with curl (registration and server code, backups and pruning, sync log, auth, path traversal).
 
-Not yet tried on real hardware: the Home-button takeover on a real Google TV, Tor and bridges, WireGuard, screen recording with sound, SFTP/SMB/WebDAV/S3 places, and sync between two real TVs.
+`./scripts/test.sh` runs 32 JVM tests (RFC and NIST known-answer vectors for AES-GCM, AES-GCM-SIV, Argon2id, X25519 and PBKDF2; tampered data and wrong passphrases rejected; v1 backups still readable; sync conflicts: offline edits, delete versus edit, clock skew, duplicates, restart mid-sync; update and backup rules), the server's Go tests, the scripts, and a smoke test of every APK and the server image.
+
+Not yet tried on real hardware: the Home-button takeover on a real Google TV, Orbot, Google Drive, FTP, WireGuard, screen recording with sound, SFTP/SMB/WebDAV/S3 places, and sync between two real TVs.

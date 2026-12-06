@@ -101,7 +101,7 @@ object Backup {
     }
 
     fun fileName(): String = "fluidtv-" + SimpleDateFormat("yyyy-MM-dd-HHmmss", Locale.US).format(Date()) + ".fluidbak"
-    fun keepCount(ctl: Ctl) = when (ctl.D("bkKeep").s()) { "Last 5" -> 5; "Forever" -> Int.MAX_VALUE; else -> 30 }
+    fun keepCount(ctl: Ctl) = io.github.lin8x.fluidtv.data.BackupRules.keepCount(ctl.D("bkKeep").s())
 }
 
 /** A place backups (and sync logs) can go. */

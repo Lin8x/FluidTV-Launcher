@@ -147,7 +147,16 @@ class Ctl(val ctx: Context, val repo: AppRepo, private val store: Store) {
         FeatureHooks.install(this)
         resumeSecure()
         scope.launch(Dispatchers.IO) { runCatching { java.io.File(io.github.lin8x.fluidtv.feature.Files.root(this@Ctl), ".trash").deleteRecursively() } }
-        if (D("autoUpd").b()) later(30_000) { io.github.lin8x.fluidtv.feature.Update.check(this, quiet = true) }
+        // Daily update check (only when turned on): every hour, check if a day has passed since the last one.
+        scope.launch {
+            delay(30_000)
+            while (true) {
+                if (D("autoUpd").b() && io.github.lin8x.fluidtv.data.UpdateRules.checkDue(D("updLast").l(0), System.currentTimeMillis())) {
+                    set("D.updLast", System.currentTimeMillis()); io.github.lin8x.fluidtv.feature.Update.check(this@Ctl, quiet = true)
+                }
+                delay(3_600_000)
+            }
+        }
         scope.launch {
             snapshotFlow { AppState(profiles.toList(), d, onboarded) }.debounce(600).collect { st ->
                 launch(Dispatchers.IO) { runCatching { store.save(st) } }

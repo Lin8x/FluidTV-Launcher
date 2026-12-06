@@ -1,3 +1,12 @@
+import java.util.Base64
+
+// One version for everything: the VERSION file at the repository root (scripts/version.sh sets it).
+val appVersion = rootProject.file("VERSION").readText().trim()
+val appVersionCode = appVersion.substringBefore('-').split('.').map { it.toInt() }.let { (a, b, c) -> a * 10_000 + b * 100 + c }
+
+/** Release signing comes from the environment (GitHub secrets in CI). Without it, release builds stay unsigned. */
+val keystoreB64: String? = System.getenv("ANDROID_KEYSTORE_B64")
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -14,12 +23,24 @@ android {
         applicationId = "io.github.lin8x.fluidtv"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = appVersionCode
+        versionName = appVersion
+    }
+
+    signingConfigs {
+        if (!keystoreB64.isNullOrBlank()) create("release") {
+            val f = layout.buildDirectory.file("release.p12").get().asFile
+            f.parentFile.mkdirs(); f.writeBytes(Base64.getDecoder().decode(keystoreB64))
+            storeFile = f; storeType = "PKCS12"
+            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: "fluidtv"
+            keyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: System.getenv("ANDROID_KEYSTORE_PASSWORD")
+        }
     }
 
     buildTypes {
         release {
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

@@ -30,7 +30,8 @@ import (
 	"github.com/hashicorp/mdns"
 )
 
-const version = "0.1.0"
+// version is set at build time from the VERSION file (-ldflags "-X main.version=...").
+var version = "dev"
 
 var (
 	dataDir = env("FLUIDTV_DATA", "/data")
@@ -102,7 +103,9 @@ func writeOut(w http.ResponseWriter, code int, v any) {
 	json.NewEncoder(w).Encode(v)
 }
 
-func fail(w http.ResponseWriter, code int, why string) { writeOut(w, code, map[string]string{"why": why}) }
+func fail(w http.ResponseWriter, code int, why string) {
+	writeOut(w, code, map[string]string{"why": why})
+}
 
 // ---------------------------------------------------------------- TVs and auth
 
@@ -600,24 +603,7 @@ func main() {
 		must(os.WriteFile(path("code"), []byte(code), 0o600))
 	}
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("/api/ping", func(w http.ResponseWriter, r *http.Request) {
-		writeOut(w, 200, map[string]string{"app": "fluidtv", "version": version, "name": name})
-	})
-	mux.HandleFunc("/api/register", register)
-	mux.HandleFunc("/api/backups", auth(backups))
-	mux.HandleFunc("/api/backups/", auth(backups))
-	mux.HandleFunc("/api/sync/", auth(syncHandler))
-	mux.HandleFunc("/api/join/", join)
-	mux.HandleFunc("/api/files", auth(files))
-	mux.HandleFunc("/api/files/raw", auth(files))
-	mux.HandleFunc("/api/weather", weather)
-	mux.HandleFunc("/api/weather/geo", weather)
-	mux.HandleFunc("/api/update/releases", releases)
-	mux.HandleFunc("/api/crash", auth(crash))
-	mux.HandleFunc("/login", login)
-	mux.HandleFunc("/upload", upload)
-	mux.HandleFunc("/", dashboard)
+	mux := routes()
 
 	// Let TVs find this server with mDNS (_fluidtv._tcp). Needs host networking in Docker.
 	if os.Getenv("FLUIDTV_MDNS") != "0" {
@@ -645,4 +631,28 @@ func main() {
 	log.Printf("Server code for new TVs and the dashboard: %s", code)
 	srv := &http.Server{Addr: ":" + port, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	must(srv.ListenAndServe())
+}
+
+// routes is every endpoint, in one place so tests can serve them.
+func routes() *http.ServeMux {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/ping", func(w http.ResponseWriter, r *http.Request) {
+		writeOut(w, 200, map[string]string{"app": "fluidtv", "version": version, "name": name})
+	})
+	mux.HandleFunc("/api/register", register)
+	mux.HandleFunc("/api/backups", auth(backups))
+	mux.HandleFunc("/api/backups/", auth(backups))
+	mux.HandleFunc("/api/sync/", auth(syncHandler))
+	mux.HandleFunc("/api/join/", join)
+	mux.HandleFunc("/api/files", auth(files))
+	mux.HandleFunc("/api/files/raw", auth(files))
+	mux.HandleFunc("/api/weather", weather)
+	mux.HandleFunc("/api/weather/geo", weather)
+	mux.HandleFunc("/api/update/releases", releases)
+	mux.HandleFunc("/api/crash", auth(crash))
+	mux.HandleFunc("/login", login)
+	mux.HandleFunc("/upload", upload)
+	mux.HandleFunc("/", dashboard)
+
+	return mux
 }
