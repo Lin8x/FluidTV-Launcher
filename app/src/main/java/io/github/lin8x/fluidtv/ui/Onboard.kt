@@ -179,17 +179,21 @@ fun Setup(l: Layer) {
                         Btn("Not now", "pd") { recordPerm(ctl, k, false); permNext(o); re("pa") }
                     }
                 } else Column(verticalArrangement = Arrangement.spacedBy(6.u)) {
-                    PERMS.forEach { (k, lab, why) ->
+                    // Two columns, like the mockup, so all eight fit beside the picture.
+                    PERMS.chunked(2).forEach { pair -> Row(horizontalArrangement = Arrangement.spacedBy(10.u)) { pair.forEach { (k, lab, why) ->
                         val v = if (Perms.granted(ctl.ctx, k)) 1 else ctl.D("ob").obj()[k]?.i(-1)
                         var f by remember { mutableStateOf(false) }
-                        Row(Modifier.width(640.u).tv("pr_$k", { o["pq"] = listOf(k); o["pi"] = 0; re("pa") }, onFocus = { f = it }).clip(RoundedCornerShape(12.u))
-                            .background(if (f) look.sel else Color.Transparent).padding(horizontal = 12.u, vertical = 5.u),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.u)) {
+                        Row(Modifier.width(318.u).tv("pr_$k", { o["pq"] = listOf(k); o["pi"] = 0; re("pa") }, onFocus = { f = it }).clip(RoundedCornerShape(12.u))
+                            .background(if (f) look.sel else Color.Transparent).padding(horizontal = 10.u, vertical = 6.u),
+                            verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.u)) {
                             val fg = if (f) look.selfg else look.tfg
-                            Glyph(PERM_ICON[k] ?: "gear", Modifier.size(22.u), if (f) fg else if (v == 1) Color(0xFF2FBF71) else if (v == 0) Color(0xFFFF6B6B) else fg)
-                            Column { T(lab + when (v) { 1 -> "  · Allowed"; 0 -> "  · Not allowed"; else -> "" }, 15, 700, fg); T(if (v == 0) "Off: ${PERM_NO[k]}" else why, 13, 500, if (f) fg.copy(alpha = .8f) else look.tmut, lines = 1) }
+                            Glyph(PERM_ICON[k] ?: "gear", Modifier.padding(top = 2.u).size(20.u), if (f) fg else if (v == 1) Color(0xFF2FBF71) else if (v == 0) Color(0xFFFF6B6B) else look.tmut)
+                            Column {
+                                T(lab + when (v) { 1 -> " · Allowed"; 0 -> " · Not allowed"; else -> "" }, 15, 700, fg)
+                                T(if (v == 0) "Off: ${PERM_NO[k]}" else why, 12, 500, if (f) fg.copy(alpha = .8f) else look.tmut, lines = 2, lh = 1.3f)
+                            }
                         }
-                    }
+                    } } }
                 }
             }
             when {
@@ -201,7 +205,7 @@ fun Setup(l: Layer) {
                 }
                 else -> {
                     val no = PERMS.filter { (k) -> !Perms.granted(ctl.ctx, k) && ctl.D("ob").obj()[k]?.i(-1) == 0 }.map { it.first }
-                    if (no.isNotEmpty()) sec = "Ask again for ${no.size} I said no to" to { o["pq"] = no; o["pi"] = 0; re("pa") }
+                    if (no.isNotEmpty()) sec = "Ask again (${no.size})" to { o["pq"] = no; o["pi"] = 0; re("pa") }
                 }
             }
         }
@@ -285,7 +289,7 @@ fun Setup(l: Layer) {
                     if (s != "welcome") T("Step $st of ${OB.size - 1}", 14, 600, look.tmut)
                     Spacer(Modifier.weight(1f))
                     sec?.let { (t, f) -> Btn(t, "obsec") { f() } }
-                    prim?.let { (t, f) -> Btn(t, "obnext", def = s in setOf("welcome", "remote", "done", "name") || s == "perms", pri = true) { f() } }
+                    prim?.let { (t, f) -> Btn(t, "obnext", def = s in setOf("welcome", "remote", "done", "perms") || (s == "name" && (o["name"] as? String).orEmpty().isNotBlank()), pri = true) { f() } }
                 }
             }
         }

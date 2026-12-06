@@ -81,7 +81,6 @@ private fun popIn(delayMs: Int, on: Boolean): State<Float> {
 private fun Modifier.pop(p: Float) = graphicsLayer { val s = .3f + .7f * p; scaleX = s; scaleY = s; alpha = p }
 
 @Composable
-@Suppress("UNUSED_PARAMETER")
 fun ObVisual(s: String, o: Map<String, Any?>, gen: Int) {
     val ctl = LocalCtl.current; val look = LocalLook.current
     val on = !look.lite && look.durMs > 0
@@ -117,7 +116,7 @@ fun ObVisual(s: String, o: Map<String, Any?>, gen: Int) {
                     16, 600, look.tmut, Modifier.padding(top = 18.u))
             }
             "home" -> HomeVis(on)
-            "perms" -> PermsVis(o, on)
+            "perms" -> androidx.compose.runtime.key(o["pi"], o["pq"]) { PermsVis(o, on, gen) }
             "layout" -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.u)) {
                 MiniLayout((o["mode"] as? String) ?: "Fluid", on); T("${o["mode"] ?: "Fluid"} mode", 17, 700, look.tmut)
             }
@@ -135,7 +134,7 @@ fun ObVisual(s: String, o: Map<String, Any?>, gen: Int) {
                 T((o["preset"] as? String) ?: "Shelf", 17, 700, look.tmut)
             }
             "remote" -> RemoteVis(on)
-            "lock" -> LockVis(o, on)
+            "lock" -> LockVis(o, on, gen)
             "connect" -> NetVis(on)
             else -> {
                 val p = popIn(0, on).value; val t = loop(3000, on).value
@@ -198,7 +197,8 @@ private fun DashLine(w: Int, phase: Float, c: Color) {
 
 /** The permission icons popping in (green when allowed), or Android's dialog while one is asked. */
 @Composable
-private fun PermsVis(o: Map<String, Any?>, on: Boolean) {
+@Suppress("UNUSED_PARAMETER")
+private fun PermsVis(o: Map<String, Any?>, on: Boolean, gen: Int) {
     val ctl = LocalCtl.current; val look = LocalLook.current
     val pq = o["pq"] as? List<*>
     val pi = (o["pi"] as? Int) ?: 0
@@ -220,7 +220,7 @@ private fun PermsVis(o: Map<String, Any?>, on: Boolean) {
         PERMS.chunked(4).forEachIndexed { r, row ->
             Row(horizontalArrangement = Arrangement.spacedBy(18.u)) {
                 row.forEachIndexed { c, (key) ->
-                    val v = ctl.D("ob").obj()[key]?.i(-1)
+                    val v = if (io.github.lin8x.fluidtv.feature.Perms.granted(ctl.ctx, key)) 1 else ctl.D("ob").obj()[key]?.i(-1)
                     val (bg, fg) = when (v) { 1 -> Color(0x332FBF71) to Color(0xFF5FD38D); 0 -> Color(0x26FF8A5B) to Color(0xFFFF8A5B); else -> Color(0x12FFFFFF) to look.tfg }
                     Box(Modifier.size(70.u).pop(popIn((r * 4 + c) * 150, on).value).clip(RoundedCornerShape(20.u)).background(bg), contentAlignment = Alignment.Center) {
                         Glyph(PERM_ICON[key] ?: "gear", Modifier.size(30.u), fg)
@@ -310,7 +310,8 @@ private fun RemoteVis(on: Boolean) {
 
 /** A lock that breathes, and the PIN dots or password typing themselves in. */
 @Composable
-private fun LockVis(o: Map<String, Any?>, on: Boolean) {
+@Suppress("UNUSED_PARAMETER")
+private fun LockVis(o: Map<String, Any?>, on: Boolean, gen: Int) {
     val look = LocalLook.current
     val b = loop(3000, on).value; val t = loop(2400, on).value
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.u)) {

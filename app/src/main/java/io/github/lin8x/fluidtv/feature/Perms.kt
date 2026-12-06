@@ -133,7 +133,9 @@ fun Ctl.requestPerm(k: String, after: (() -> Unit)? = null) {
         set("D.permAsked", kotlinx.serialization.json.JsonObject(D("permAsked").obj() + (k to io.github.lin8x.fluidtv.data.js(1))))
         askRuntime(rt) { after?.invoke() }; return
     }
-    val i = Perms.screen(ctx, k)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    // The VPN consent dialog answers through onActivityResult; in a new task Android cancels it at
+    // once, so it opens in FluidTV's task. Settings screens open in their own.
+    val i = Perms.screen(ctx, k)?.let { if (k == "vpn") it else it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
     if (i == null || (i.resolveActivity(ctx.packageManager) == null && k != "vpn")) { push("adbhelp", "k" to k, "onpop" to after); return }
     permReturn = after
     runCatching { if (k == "vpn") act.startActivityForResult(i, 77) else act.startActivity(i) }.onFailure { permReturn = null; push("adbhelp", "k" to k, "onpop" to after) }

@@ -209,7 +209,7 @@ val PERMS = listOf(
     Triple("files", "Photos, videos and files", "The Files app, photo frame and your own wallpapers."),
     Triple("bt", "Nearby devices", "Bluetooth devices and their battery in the Bluetooth widget."),
     Triple("install", "Install unknown apps", "Installs FluidTV updates and .apk files you open in Files. Android still asks every time."),
-    Triple("vpn", "VPN", "Secure connection through your own WireGuard tunnel. Only asked when you turn it on."),
+    Triple("vpn", "VPN", "For \"My VPN\": your own WireGuard tunnel. Skip it if you don't use one."),
 )
 val PERM_ICON = mapOf("home" to "power", "usage" to "pulse", "notif" to "bell", "overlay" to "layers", "files" to "folder",
     "bt" to "bt", "install" to "android", "vpn" to "shield")
