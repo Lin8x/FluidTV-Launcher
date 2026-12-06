@@ -1,0 +1,22 @@
+FluidTV Launcher
+Copyright 2026 The FluidTV Launcher contributors
+
+This product is licensed under the Apache License, Version 2.0.
+FluidTV Launcher is an independent project. It is not affiliated with,
+endorsed by, or sponsored by Google LLC, the Guardian Project (Orbot),
+the Tor Project or any TV maker. Android, Android TV, Google TV and
+Google Drive are trademarks of Google LLC. All product names and trademarks
+are the property of their respective owners and are used only to describe
+compatibility.
+
+The download button artwork in docs/images (get-*.svg, store-*.svg) comes
+from OpenPacketLab (https://github.com/Lin8x/OpenPacketLab), Apache-2.0, by
+the same maintainer.
+
+The app bundles the Plus Jakarta Sans font (SIL Open Font License 1.1).
+It uses these libraries under their own licenses: AndroidX and Jetpack
+Compose (Apache-2.0), Coil (Apache-2.0), kotlinx.serialization and
+kotlinx.coroutines (Apache-2.0), ZXing (Apache-2.0), BouncyCastle (MIT),
+WireGuard tunnel (Apache-2.0), zstd-jni (BSD-2-Clause), JSch (BSD-3-Clause),
+SMBJ (Apache-2.0) and Apache Commons Net (Apache-2.0). The server uses
+hashicorp/mdns (MIT) and its Go dependencies (BSD-style).
