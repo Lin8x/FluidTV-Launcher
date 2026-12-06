@@ -43,6 +43,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import io.github.lin8x.fluidtv.FluidApp
 import io.github.lin8x.fluidtv.data.Item
+import io.github.lin8x.fluidtv.data.i
 import io.github.lin8x.fluidtv.data.obj
 import io.github.lin8x.fluidtv.data.s
 import kotlinx.coroutines.delay
@@ -60,9 +61,10 @@ fun itemColors(ctl: Ctl, it: Item?): Pair<Color, Color> {
 @Composable
 fun FluidRoot(ctl: Ctl) {
     if (!ctl.ready) { Box(Modifier.fillMaxSize().background(Color(0xFF07090F))); return }
-    val curItem = ctl.item(ctl.cur)
-    val (c1, c2) = itemColors(ctl, curItem)
-    val look = rememberLook(ctl, if (curItem != null) c2 else null)
+    // Only "Match the app" accent depends on the focused tile. Reading ctl.cur here otherwise would
+    // rebuild the theme, and so every tile and text, on each press of the D-pad.
+    val matchOn = ctl.S["acc"].i(0) == io.github.lin8x.fluidtv.data.ACC_MATCH
+    val look = rememberLook(ctl, if (matchOn) ctl.item(ctl.cur)?.let { itemColors(ctl, it).second } else null)
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner) {
         val obs = LifecycleEventObserver { _, e ->
@@ -73,14 +75,10 @@ fun FluidRoot(ctl: Ctl) {
     }
     CompositionLocalProvider(LocalCtl provides ctl) {
         ProvideLook(look) {
+          // Rows slide to the focused tile quickly instead of Compose's slow default spring.
+          androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides rowScroll(look.dur2Ms)) {
             Box(Modifier.fillMaxSize().background(look.tbg)) {
-                val (a, b) = when {
-                    ctl.peek -> lerp(Color.Black, look.acc, .35f) to Color.Black
-                    ctl.curWidget != null -> lerp(Color.Black, look.acc, .55f) to lerp(Color.Black, look.acc, .2f)
-                    look.glowBg -> look.acc to lerp(Color.Black, look.acc, .4f)
-                    else -> c2 to c1
-                }
-                Wallpaper(ctl.S["bg"].obj(), a, b)
+                WallLayer(ctl, look)
                 val baseActive = ctl.layers.isEmpty()
                 FocusHost(ctl.baseRoot(), baseActive) {
                     Box(Modifier.fillMaxSize().focusGroup()) { Base(ctl) }
@@ -98,7 +96,18 @@ fun FluidRoot(ctl: Ctl) {
                 RecIndicator()
                 ToastView(ctl)
             }
+          }
         }
+    }
+}
+
+/** How far and how fast a row slides to the focused tile: the default distance, a short tween. */
+@Composable
+private fun rowScroll(ms: Int): androidx.compose.foundation.gestures.BringIntoViewSpec = remember(ms) {
+    object : androidx.compose.foundation.gestures.BringIntoViewSpec {
+        @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
+        override val scrollAnimationSpec: androidx.compose.animation.core.AnimationSpec<Float> =
+            if (ms == 0) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(ms, easing = androidx.compose.animation.core.FastOutSlowInEasing)
     }
 }
 
@@ -169,4 +178,30 @@ fun NoteIcon(n: io.github.lin8x.fluidtv.feature.Note, size: Int) {
         if (bmp != null) Image(bmp, null, Modifier.size((size * .55).u), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White))
         else Glyph("bell", Modifier.size((size * .55).u), Color.White)
     }
+}
+
+/** The background, coloured from the focused app. Its own scope, so moving focus only redraws this. */
+@Composable
+private fun WallLayer(ctl: Ctl, look: Look) {
+    val (c1, c2) = itemColors(ctl, ctl.item(settledCur(ctl)))
+    val (a, b) = when {
+        ctl.peek -> lerp(Color.Black, look.acc, .35f) to Color.Black
+        ctl.curWidget != null -> lerp(Color.Black, look.acc, .55f) to lerp(Color.Black, look.acc, .2f)
+        look.glowBg -> look.acc to lerp(Color.Black, look.acc, .4f)
+        else -> c2 to c1
+    }
+    Wallpaper(ctl.S["bg"].obj(), a, b)
+}
+
+/**
+ * The focused app, once focus has rested for a moment. The full-screen background and the hero's
+ * colours follow this, so holding the D-pad across a row doesn't repaint the whole screen on every
+ * step (that was most of the time each frame took on a low-end TV).
+ */
+@Composable
+fun settledCur(ctl: Ctl): String? {
+    var shown by remember { mutableStateOf(ctl.cur) }
+    val cur = ctl.cur
+    LaunchedEffect(cur) { if (shown != null && cur != shown) kotlinx.coroutines.delay(150); shown = cur }
+    return shown
 }

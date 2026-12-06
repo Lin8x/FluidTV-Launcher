@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -35,11 +36,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -53,7 +56,7 @@ import io.github.lin8x.fluidtv.data.obj
 fun HomeScreen() {
     val ctl = LocalCtl.current; val look = LocalLook.current
     if (ctl.cur == null || ctl.item(ctl.cur) == null) ctl.homeCats().firstOrNull()?.it?.firstOrNull()?.let { ctl.cur = it }
-    val a by animateFloatAsState(if (ctl.peek) 0f else 1f, tween(if (look.durMs == 0) 0 else 450), label = "peek")
+    val a by animateFloatAsState(if (ctl.peek) 0f else 1f, tween(look.dur2Ms), label = "peek")
     Box(Modifier.fillMaxSize().alpha(a)) {
         when (ctl.str("mode", "Fluid")) {
             "X" -> XMode(); "P" -> PMode(); "S" -> SMode(); else -> FluidMode()
@@ -172,17 +175,29 @@ fun EmptyHome(m: Modifier) {
     }
 }
 
+/** The hero's colour wash and artwork: follows the app focus rests on, in its own layer. */
+@Composable
+private fun BoxScope.HeroBack() {
+    val ctl = LocalCtl.current; val look = LocalLook.current
+    val it = ctl.item(settledCur(ctl))
+    val (c1, c2) = itemColors(ctl, it)
+    val ca = androidx.compose.animation.animateColorAsState(c1, tween(look.durMs), label = "h1")
+    val cb = androidx.compose.animation.animateColorAsState(c2, tween(look.durMs), label = "h2")
+    Box(Modifier.matchParentSize().graphicsLayer().drawBehind {
+        drawRect(Brush.linearGradient(listOf(ca.value.copy(alpha = .9f), cb.value.copy(alpha = .55f), Color.Transparent)))
+    })
+    val ov = it?.let { x -> tileLook(ctl, look, x).img }
+    if (ov != null) UserImage(ov, Modifier.matchParentSize().alpha(.6f))
+}
+
 @Composable
 fun Hero(h: Int) {
     val ctl = LocalCtl.current; val look = LocalLook.current
     val it = ctl.item(ctl.cur)
-    val (c1, c2) = itemColors(ctl, it)
     val wk = ctl.curWidget
     Box(Modifier.fillMaxWidth().height(h.u)) {
-        Box(Modifier.matchParentSize().background(Brush.linearGradient(listOf(c1.copy(alpha = .9f), c2.copy(alpha = .55f), Color.Transparent))))
-        val ov = it?.let { x -> tileLook(ctl, look, x).img }
-        if (ov != null) UserImage(ov, Modifier.matchParentSize().alpha(.6f))
-        Box(Modifier.matchParentSize().background(Brush.verticalGradient(.45f to Color.Transparent, 1f to look.tbg.copy(alpha = .85f))))
+        HeroBack()
+        Box(Modifier.matchParentSize().graphicsLayer().background(Brush.verticalGradient(.45f to Color.Transparent, 1f to look.tbg.copy(alpha = .85f))))
         val area = ctl.str("wArea", "Right")
         Column(Modifier.align(Alignment.BottomStart).padding(start = 64.u, bottom = (if (h < 300) 56 else 84).u).width(640.u)) {
             if (wk != null) {
@@ -254,17 +269,31 @@ fun Pill(text: String, key: String, cur: Boolean = false, onClick: () -> Unit) {
 
 // ---------------------------------------------------------------- P
 
+/** Full-screen art behind P mode, from the focused app. Its own scope: focus moves redraw only this. */
+@Composable
+private fun PBackdrop() {
+    val ctl = LocalCtl.current; val look = LocalLook.current
+    val it = ctl.item(ctl.cur)
+    val (c1, c2) = itemColors(ctl, it)
+    Box(Modifier.fillMaxSize().alpha(.55f).background(Brush.linearGradient(listOf(lerp(look.tbg, c1, .85f), lerp(look.tbg, c2, .55f)))))
+    it?.let { x -> tileLook(ctl, look, x).img }?.let { UserImage(it, Modifier.fillMaxSize().alpha(.55f)) }
+}
+
+/** The focused app's name (S mode), in its own scope. */
+@Composable
+private fun CurTitle(m: Modifier) {
+    val ctl = LocalCtl.current
+    T(ctl.cur?.let { ctl.nm(it) } ?: "", 40, 800, modifier = m)
+}
+
 @Composable
 fun PMode() {
     val ctl = LocalCtl.current; val look = LocalLook.current
     val hc = ctl.homeCats()
     val pw = ctl.wOrder().filter { ctl.wd(it) == "Home row" && ctl.wOK(it) }
     if (ctl.pCat > hc.size || (ctl.pCat == hc.size && pw.isEmpty())) ctl.pCat = 0
-    val it = ctl.item(ctl.cur)
-    val (c1, c2) = itemColors(ctl, it)
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().alpha(.55f).background(Brush.linearGradient(listOf(lerp(look.tbg, c1, .85f), lerp(look.tbg, c2, .55f)))))
-        it?.let { x -> tileLook(ctl, look, x).img }?.let { UserImage(it, Modifier.fillMaxSize().alpha(.55f)) }
+        PBackdrop()
         Row(Modifier.fillMaxWidth().padding(start = 48.u, end = 52.u, top = 22.u).height(52.u), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(4.u)) {
                 hc.forEachIndexed { k, c -> PTab(c.n, "pt$k", k == ctl.pCat) { ctl.pCat = k } }
@@ -286,22 +315,30 @@ fun PMode() {
                 }
             }
         }
-        Column(Modifier.padding(start = 60.u, top = 286.u).width(660.u)) {
-            if (ctl.pCat == hc.size && ctl.curWidget == null) {
-                T("Widgets", 15, 600); T("Your widgets", 56, 800, lh = 1.05f)
-                T("Press Down to reach them. Menu on a widget moves it or changes where it sits.", 18, 500, look.tmut, lines = 2)
-            } else if (ctl.curWidget != null) {
-                T("Widget", 15, 600); T(WID[ctl.curWidget!!]?.first ?: "", 56, 800, lh = 1.05f); T(WDESC[ctl.curWidget!!] ?: "", 18, 500, look.tmut, lines = 2)
-            } else if (it != null) {
-                T(it.kind, 15, 600); T(ctl.nm(it.id), 56, 800, lh = 1.05f); T(heroDesc(ctl, it), 18, 500, look.tmut, lines = 2)
-            }
+        PInfo(hc.size, hc.getOrNull(ctl.pCat)?.ci)
+    }
+}
+
+/** P mode's title, description and Open button for the focused app, in their own scope. */
+@Composable
+private fun BoxScope.PInfo(cats: Int, ci: Any?) {
+    val ctl = LocalCtl.current; val look = LocalLook.current
+    val it = ctl.item(ctl.cur)
+    Column(Modifier.padding(start = 60.u, top = 286.u).width(660.u)) {
+        if (ctl.pCat == cats && ctl.curWidget == null) {
+            T("Widgets", 15, 600); T("Your widgets", 56, 800, lh = 1.05f)
+            T("Press Down to reach them. Menu on a widget moves it or changes where it sits.", 18, 500, look.tmut, lines = 2)
+        } else if (ctl.curWidget != null) {
+            T("Widget", 15, 600); T(WID[ctl.curWidget!!]?.first ?: "", 56, 800, lh = 1.05f); T(WDESC[ctl.curWidget!!] ?: "", 18, 500, look.tmut, lines = 2)
+        } else if (it != null) {
+            T(it.kind, 15, 600); T(ctl.nm(it.id), 56, 800, lh = 1.05f); T(heroDesc(ctl, it), 18, 500, look.tmut, lines = 2)
         }
-        AreaWidgets(Modifier.align(Alignment.BottomEnd).padding(end = 52.u, bottom = 52.u))
-        Row(Modifier.padding(start = 60.u, top = 462.u), horizontalArrangement = Arrangement.spacedBy(14.u)) {
-            if (it != null) {
-                Btn(if (it.go != null) "Open ${ctl.nm(it.id)}" else "Open", "pOpen") { ctl.openItem(it) }
-                Btn("•••", "pOpt") { val r = hc.getOrNull(ctl.pCat); ctl.push("imenu", "i" to it.id, "ci" to r?.ci) }
-            }
+    }
+    AreaWidgets(Modifier.align(Alignment.BottomEnd).padding(end = 52.u, bottom = 52.u))
+    Row(Modifier.padding(start = 60.u, top = 462.u), horizontalArrangement = Arrangement.spacedBy(14.u)) {
+        if (it != null) {
+            Btn(if (it.go != null) "Open ${ctl.nm(it.id)}" else "Open", "pOpen") { ctl.openItem(it) }
+            Btn("•••", "pOpt") { ctl.push("imenu", "i" to it.id, "ci" to ci) }
         }
     }
 }
@@ -333,7 +370,7 @@ fun SMode() {
             }
             Spacer(Modifier.weight(1f)); TopWidgets(skip = "profile")
         }
-        T(ctl.cur?.let { ctl.nm(it) } ?: "", 40, 800, modifier = Modifier.padding(start = 64.u, top = 120.u))
+        CurTitle(Modifier.padding(start = 64.u, top = 120.u))
         // Widgets as chips under the title
         Row(Modifier.padding(start = 60.u, top = 176.u), horizontalArrangement = Arrangement.spacedBy(10.u)) {
             ctl.wOrder().filter { it != "profile" && ctl.wOK(it) && (ctl.wd(it) == "Top area" || ctl.wd(it) == "Home row") }.forEach { TopChip(it) }

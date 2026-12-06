@@ -1,0 +1,8 @@
+# Baseline profile: code Android compiles ahead of time when FluidTV is installed, so the first
+# start and the first scrolls through the home screen don't run in the interpreter. Compose and
+# the AndroidX libraries ship their own profiles; this covers FluidTV's own code on the start path.
+HSPLio/github/lin8x/fluidtv/FluidApp;->**(**)**
+HSPLio/github/lin8x/fluidtv/MainActivity;->**(**)**
+HSPLio/github/lin8x/fluidtv/data/**;->**(**)**
+HSPLio/github/lin8x/fluidtv/ui/**;->**(**)**
+Lio/github/lin8x/fluidtv/**;

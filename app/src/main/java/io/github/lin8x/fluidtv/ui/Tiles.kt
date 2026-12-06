@@ -163,7 +163,7 @@ fun Tile(
     val moving = ctl.mv?.let { m -> !m.w && m.ci == ci && ctl.ciList(ci).getOrNull(m.ix) == id } == true
     val f = focused && !isStatic
     val dur = look.durMs
-    val spec = if (dur == 0) snap() else if (look.anim == "Fluid") spring(dampingRatio = .55f, stiffness = 420f) else tween<Float>(dur)
+    val spec = if (dur == 0) snap() else if (look.anim == "Fluid") spring(dampingRatio = .7f, stiffness = 900f) else tween<Float>(dur)
     val targetScale = if (!f) 1f else when (look.fx) { "Lift" -> 1.14f; "Glow" -> 1.08f; "Shine" -> 1.12f; "Tilt" -> 1.08f; "Pop" -> 1.22f; "Spotlight" -> 1.1f; else -> 1f }
     val scale by animateFloatAsState(if (moving) 1.1f else targetScale, spec, label = "s")
     val lift by animateFloatAsState(if (f && look.fx == "Underline") -6f else if (moving) -12f else 0f, spec, label = "l")

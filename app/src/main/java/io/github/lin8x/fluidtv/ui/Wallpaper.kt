@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -105,18 +106,23 @@ fun DrawScope.landscape() {
 fun Wallpaper(bg: JsonObject, a: Color, b: Color, modifier: Modifier = Modifier, forceStill: Boolean = false) {
     val look = LocalLook.current
     val type = bg["type"].s("Ambient")
-    val ca by animateColorAsState(a, tween(600), label = "a")
-    val cb by animateColorAsState(b, tween(600), label = "b")
+    // Colours and the animation clock are State objects read only while drawing, so a colour change or
+    // an animation frame redraws the background without recomposing it.
+    val ca = animateColorAsState(a, tween(look.durMs), label = "a")
+    val cb = animateColorAsState(b, tween(look.durMs), label = "b")
     val animName = bg["anim"].s("None")
-    val animate = !forceStill && !look.lite && animName != "None" && look.anim != "Off"
+    val fx = bg["fx"].s("None")
+    // Only run the clock when something on screen moves with it.
+    val animate = !forceStill && !look.lite && animName != "None" && look.anim != "Off" && (fx != "None" || (type == "Gradient" && animName == "Flow"))
     val spd = when (bg["speed"].s()) { "Fast" -> 4; "Medium" -> 2; else -> 1 }
-    val t = if (animate) rememberInfiniteTransition(label = "wall").animateFloat(0f, 1f,
-        infiniteRepeatable(tween(36_000 / spd, easing = LinearEasing), RepeatMode.Restart), label = "t").value else 0.25f
+    val tS: State<Float> = if (animate) rememberInfiniteTransition(label = "wall").animateFloat(0f, 1f,
+        infiniteRepeatable(tween(36_000 / spd, easing = LinearEasing), RepeatMode.Restart), label = "t") else remember { mutableStateOf(.25f) }
     val blur = bg["blur"].i(0)
     val sat = bg["sat"].i(100)
     val accent = look.acc
 
-    Box(modifier.fillMaxSize().background(look.tbg)) {
+    // Its own layer: when only the tiles above change, the background is reused instead of redrawn.
+    Box(modifier.fillMaxSize().graphicsLayer().background(look.tbg)) {
         // Base layer (blurred and saturated like the mockup's .wb)
         val baseMod = Modifier.fillMaxSize()
             .then(if (blur > 0 && Build.VERSION.SDK_INT >= 31) Modifier.blur((blur * .75f).dp) else Modifier)
@@ -128,22 +134,23 @@ fun Wallpaper(bg: JsonObject, a: Color, b: Color, modifier: Modifier = Modifier,
             "Colour" -> Box(baseMod.background(bg["col"].s("Midnight").let { n -> if (n == "Accent") lerp(look.tbg, accent, .3f) else Color(COLS[n] ?: 0xFF0B1020) }))
             "Gradient" -> Canvas(baseMod) {
                 val g = GRADS[bg["grad"].s("Aurora")] ?: GRADS.values.first()
-                if (animName == "Flow" && animate) drawRect(gradBrush(g.copy(angle = g.angle + t * 360f), size)) else drawRect(gradBrush(g, size))
+                if (animName == "Flow" && animate) drawRect(gradBrush(g.copy(angle = g.angle + tS.value * 360f), size)) else drawRect(gradBrush(g, size))
             }
             "Photo" -> Canvas(baseMod) { landscape() }
-            "Your image" -> bg["img"].sOrNull()?.let { UserImage(it, baseMod) } ?: Ambient(ca, cb, look.dark, baseMod)
-            else -> Ambient(ca, cb, look.dark, baseMod)
+            "Your image" -> bg["img"].sOrNull()?.let { UserImage(it, baseMod) } ?: AmbientS(ca, cb, look.dark, baseMod)
+            else -> AmbientS(ca, cb, look.dark, baseMod)
         }
         if (type == "Photo") Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, if (look.dark) Color(0xAA000000) else Color(0xE6EEF1F6)))))
         // Effect
-        val fx = bg["fx"].s("None")
         if (fx != "None") {
             val op = bg["fxop"].i(70) / 100f
             val g = (GRADS[bg["grad"].s("Aurora")] ?: GRADS.values.first()).stops.map { Color(it.second) }
+            val pat = bg["pat"].s("Dots")
             Canvas(Modifier.fillMaxSize().graphicsLayer {
+                val t = tS.value
                 alpha = if (animName == "Breathe" && animate) op * (.6f + .4f * sin(t * 2 * PI.toFloat() * 6)) else op
                 if (animName == "Drift" && animate) { translationX = sin(t * 2 * PI.toFloat()) * 40f; translationY = cos(t * 2 * PI.toFloat()) * 24f }
-            }) { drawEffect(fx, bg["pat"].s("Dots"), accent, g, t, animate, animName) }
+            }) { drawEffect(fx, pat, accent, g, if (animate) tS.value else .25f, animate, animName) }
         }
         // Finish
         val dim = bg["dim"].i(0)
@@ -152,6 +159,14 @@ fun Wallpaper(bg: JsonObject, a: Color, b: Color, modifier: Modifier = Modifier,
         if (bg["vig"].b()) Box(Modifier.fillMaxSize().background(Brush.radialGradient(.45f to Color.Transparent, 1f to Color(0xBB000000))))
         if (bg["grain"].b()) Canvas(Modifier.fillMaxSize()) { grain() }
     }
+}
+
+/** [Ambient] with animated colours, read at draw time. */
+@Composable
+fun AmbientS(a: State<Color>, b: State<Color>, dark: Boolean, modifier: Modifier) = Canvas(modifier) {
+    val al = if (dark) .45f else .25f
+    drawRect(Brush.radialGradient(listOf(a.value.copy(alpha = al), Color.Transparent), Offset(size.width * .7f, size.height * .25f), size.width * .45f))
+    drawRect(Brush.radialGradient(listOf(b.value.copy(alpha = al), Color.Transparent), Offset(size.width * .15f, size.height * .85f), size.width * .4f))
 }
 
 @Composable

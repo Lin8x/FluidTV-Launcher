@@ -49,8 +49,8 @@ data class Look(
     val pbStyle: String, val pbPos: String, val pbH: Int, val pbCol: String, val pbTrack: Boolean, val pbPct: Boolean,
     val glowBg: Boolean, val match: Boolean,
 ) {
-    val durMs: Int get() = when (anim) { "Snappy" -> 140; "Off" -> 0; else -> 340 }
-    val dur2Ms: Int get() = when (anim) { "Snappy" -> 180; "Off" -> 0; else -> 450 }
+    val durMs: Int get() = when (anim) { "Snappy" -> 110; "Off" -> 0; else -> 200 }
+    val dur2Ms: Int get() = when (anim) { "Snappy" -> 140; "Off" -> 0; else -> 280 }
     fun mix(a: Color, b: Color, t: Float) = lerp(a, b, t)
 }
 
@@ -107,3 +107,4 @@ fun rememberLook(ctl: Ctl, match: Color?): Look {
     val s = ctl.S
     return remember(s, match, ctl.lowRam) { buildLook(s, match, ctl.lowRam) }
 }
+
