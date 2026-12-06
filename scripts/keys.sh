@@ -32,6 +32,7 @@ cd "$(dirname "$0")/.."
 
 REPO="Lin8x/FluidTV-Launcher"
 UID_NAME="FluidTV Launcher Releases"
+DEFAULT_EMAIL="lin8x.github@gmail.com"
 UID_EMAIL="${FLUIDTV_RELEASE_EMAIL:-}"
 ALIAS="fluidtv"
 BACKUP_DIR="$HOME/Lin8x-signing-backup/fluidtv"
@@ -43,7 +44,10 @@ die() { printf '\033[31m✗\033[0m %s\n' "$*" >&2; exit 1; }
 [[ $# -eq 0 ]] || die "keys.sh takes no options (see --help)."
 [[ -t 0 && -t 1 ]] || die "Run this in your own terminal: GnuPG needs to ask you for the backup passphrase."
 
-[[ -n "$UID_EMAIL" ]] || read -r -p "Email for the release key (public, shown on keys.openpgp.org): " UID_EMAIL
+if [[ -z "$UID_EMAIL" ]]; then
+  read -r -p "Email for the release key (public, shown on keys.openpgp.org) [$DEFAULT_EMAIL]: " UID_EMAIL
+  UID_EMAIL="${UID_EMAIL:-$DEFAULT_EMAIL}"
+fi
 [[ "$UID_EMAIL" == *@*.* ]] || die "That doesn't look like an email address."
 say "Checking before making anything"
 for c in gpg gh keytool curl jq git base64; do command -v "$c" >/dev/null || die "Missing $c."; done
