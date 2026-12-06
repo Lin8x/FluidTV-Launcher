@@ -10,6 +10,10 @@ import io.github.lin8x.fluidtv.BuildConfig
 import io.github.lin8x.fluidtv.data.AppState
 import io.github.lin8x.fluidtv.data.Crypto
 import io.github.lin8x.fluidtv.data.JSON
+import io.github.lin8x.fluidtv.data.BackupFormat
+import io.github.lin8x.fluidtv.data.Cipher
+import io.github.lin8x.fluidtv.data.EncMode
+import io.github.lin8x.fluidtv.data.SyncLogic
 import io.github.lin8x.fluidtv.data.b
 import io.github.lin8x.fluidtv.data.js
 import io.github.lin8x.fluidtv.data.l
@@ -48,12 +52,16 @@ object Sync {
     var lastSync by mutableStateOf(0L)
     var status by mutableStateOf("")
     private var applying = false
-    private val pending = mutableListOf<JsonObject>()
+    private val clock = SyncLogic.Clock()
+    private fun pendingList(ctl: Ctl): List<JsonObject> = (ctl.D("syncPending") as? JsonArray).orEmpty().map { it.obj() }
+    private fun quietSet(ctl: Ctl, k: String, v: JsonElement) { val a = applying; applying = true; ctl.d = JsonObject(ctl.d + (k to v)); applying = a }
+    private fun writer(ctl: Ctl, p: String, k: String): SyncLogic.Stamp? = SyncLogic.Stamp.parse(ctl.D("syncKeys").obj()["$p\u0001$k"].s())
+    private fun setWriter(ctl: Ctl, p: String, k: String, st: SyncLogic.Stamp) = quietSet(ctl, "syncKeys", JsonObject(ctl.D("syncKeys").obj() + ("$p\u0001$k" to js(st.toString()))))
     private var job: Job? = null
 
     /** Never leaves this TV when "Each TV keeps its own network, display and sound" is on. */
     private val LOCAL = listOf("sec", "via", "vpn", "wgConf", "vm", "killsw", "home", "stRoot", "stDir", "stTree", "tvName", "tvId", "tvOwn",
-        "bootSeen", "wrong", "ob", "bridge", "server", "syncHist", "syncSeq", "syncTs", "pc", "geoCity", "lat", "lon", "bkLast", "bks")
+        "bootSeen", "wrong", "ob", "server", "syncPending", "syncKeys", "syncClock", "argon", "syncHist", "syncSeq", "syncTs", "pc", "geoCity", "lat", "lon", "bkLast", "bks")
 
     private fun category(p: String, k: String): String = when {
         p == "P" || k.startsWith("pin") || k.startsWith("lock") || k.startsWith("decoy") || k in setOf("showPicker", "defProf", "guestHidden", "autoWipe") -> "Profiles, PINs and locks"
@@ -77,11 +85,16 @@ object Sync {
     fun install(ctl: Ctl) {
         if (ctl.D("tvId").s().isEmpty()) ctl.d = JsonObject(ctl.d + ("tvId" to js(Crypto.hex(Crypto.random(8)))))
         if (ctl.D("tvName").s().isEmpty()) ctl.d = JsonObject(ctl.d + ("tvName" to js(Build.MODEL)))
+        clock.see(ctl.D("syncClock").l(0))
         ctl.changeHooks += { p, k, v ->
             if (!applying && wanted(ctl, p, k)) {
                 val old = if (p == "D") ctl.D(k) else null
-                val e = JSON.parseToJsonElement(js(mapOf("tv" to ctl.D("tvId").s(), "ts" to System.currentTimeMillis(), "p" to p, "k" to k, "v" to v)).toString()).jsonObject
-                synchronized(pending) { pending += e }
+                val me = ctl.D("tvId").s(); val ts = clock.tick(System.currentTimeMillis())
+                val e = JSON.parseToJsonElement(js(mapOf("tv" to me, "ts" to ts, "p" to p, "k" to k, "v" to v)).toString()).jsonObject
+                // Kept on disk until the server or backup place has it, so a restart loses nothing.
+                quietSet(ctl, "syncPending", JsonArray(pendingList(ctl) + e))
+                quietSet(ctl, "syncClock", js(ts))
+                setWriter(ctl, p, k, SyncLogic.Stamp(ts, me))
                 addHistory(ctl, e, old, local = true)
             }
         }
@@ -119,9 +132,9 @@ object Sync {
         return c.inputStream.bufferedReader().use { it.readText() }.also { c.disconnect() }
     }
 
-    private fun seal(ctl: Ctl, e: JsonObject) = Base64.encodeToString(Crypto.seal(Keys.group(ctl.ctx), e.toString().toByteArray()), Base64.NO_WRAP)
+    private fun seal(ctl: Ctl, e: JsonObject) = BackupFormat.sealEntry(Keys.mode(ctl), Keys.group(ctl.ctx), e.toString().toByteArray())
     private fun unseal(ctl: Ctl, b: String): JsonObject? = runCatching {
-        JSON.parseToJsonElement(Crypto.open(Keys.group(ctl.ctx), Base64.decode(b, Base64.NO_WRAP)).decodeToString()).jsonObject
+        JSON.parseToJsonElement(BackupFormat.openEntry(Keys.group(ctl.ctx), b).decodeToString()).jsonObject
     }.getOrNull()
 
     private fun useServer(ctl: Ctl) = ctl.D("server.url").s().isNotEmpty() && ctl.D("syncVia").s() != "Backup places only"
@@ -129,7 +142,7 @@ object Sync {
 
     /** Push our changes, pull everyone else's. */
     suspend fun now(ctl: Ctl, quiet: Boolean = false) {
-        val out = synchronized(pending) { pending.toList().also { pending.clear() } }
+        val out = pendingList(ctl)
         val tv = ctl.D("tvId").s()
         val got = withContext(Dispatchers.IO) {
             val incoming = mutableListOf<JsonObject>()
@@ -160,20 +173,21 @@ object Sync {
             }
             incoming
         }
+        // Everything we sent arrived: drop exactly those from the queue (new ones may have come in meanwhile).
+        val sent = out.map { it["ts"].l() to it["k"].s() }.toSet()
+        quietSet(ctl, "syncPending", JsonArray(pendingList(ctl).filter { (it["ts"].l() to it["k"].s()) !in sent }))
         got.sortedBy { it["ts"].l() }.forEach { apply(ctl, it) }
         lastSync = System.currentTimeMillis()
         if (!quiet) ctl.toast("Synced" + if (got.isNotEmpty()) " · ${got.size} changes from your other TVs" else "")
     }
 
-    /** Last time this TV changed each key, for "newest wins". */
-    private fun localTs(ctl: Ctl, p: String, k: String): Long =
-        (ctl.D("syncHist") as? JsonArray).orEmpty().firstOrNull { it.obj()["p"].s() == p && it.obj()["k"].s() == k }?.obj()?.get("ts").l(0)
-
     private fun apply(ctl: Ctl, e: JsonObject) {
         val p = e["p"].s(); val k = e["k"].s(); val v = e["v"] ?: JsonNull; val ts = e["ts"].l()
         if (!wanted(ctl, p, k)) return
-        val mine = localTs(ctl, p, k)
-        if (mine > 0 && (ctl.D("syncConf").s() == "This TV wins" || mine > ts)) return
+        val stamp = SyncLogic.Stamp(ts, e["tv"].s())
+        clock.see(ts); quietSet(ctl, "syncClock", js(clock.last))
+        if (!SyncLogic.shouldApply(stamp, writer(ctl, p, k), ctl.D("tvId").s(), ctl.D("syncConf").s() == "This TV wins")) return
+        setWriter(ctl, p, k, stamp)
         val old = if (p == "D") ctl.D(k) else ctl.profiles.firstOrNull { it.id == p }?.s?.let { s -> if (k.contains('\u0000')) null else s.at(k) }
         applying = true
         runCatching {
@@ -220,13 +234,35 @@ object Sync {
     private fun ticket(words: String) = Crypto.hex(Crypto.sha256(("fluidtv-join:" + words.trim().lowercase()).toByteArray())).take(32)
     private fun wrapKey(words: String) = Crypto.pbkdf2(words.trim().lowercase(), "fluidtv-join".toByteArray(), 200_000)
 
-    /** On the TV you already have: six words, and a one-time ticket on the server for 10 minutes. */
+    private fun body(ctl: Ctl) = js(mapOf("key" to Crypto.b64(Keys.group(ctl.ctx)), "token" to ctl.D("server.token").s(),
+        "snap" to JSON.encodeToString(AppState.serializer(), AppState(ctl.profiles.toList(), ctl.d, true)))).toString()
+
+    /**
+     * On the TV you already have: six words, and a one-time ticket on the server for 10 minutes.
+     * Standard: the ticket holds the setup sealed with a key from the words.
+     * Strong: the new TV sends its hybrid public key first (X25519 + ML-KEM-768); the setup is then
+     * sealed to that key and to the words, so it stays safe even if the words were overheard.
+     */
     suspend fun invite(ctl: Ctl): String = withContext(Dispatchers.IO) {
         val words = (1..6).map { Crypto.WORDS[Crypto.random(1)[0].toInt() and 0xFF] }.joinToString(" ")
-        val snap = JSON.encodeToString(AppState.serializer(), AppState(ctl.profiles.toList(), ctl.d, true))
-        val body = js(mapOf("key" to Crypto.b64(Keys.group(ctl.ctx)), "token" to ctl.D("server.token").s(), "snap" to snap)).toString()
-        val blob = Crypto.b64(Crypto.seal(wrapKey(words), body.toByteArray()))
-        http(ctl, "/api/join/${ticket(words)}", "PUT", js(mapOf("blob" to blob)).toString())
+        val t = ticket(words); val wk = wrapKey(words)
+        if (Keys.mode(ctl) != EncMode.STRONG) {
+            http(ctl, "/api/join/$t", "PUT", js(mapOf("v" to 1, "blob" to Crypto.b64(Crypto.seal(wk, body(ctl).toByteArray())))).toString())
+        } else {
+            http(ctl, "/api/join/$t", "PUT", js(mapOf("v" to 2)).toString())
+            ctl.scope.launch(Dispatchers.IO) {
+                val until = System.currentTimeMillis() + 10 * 60_000
+                while (System.currentTimeMillis() < until) {
+                    delay(2000)
+                    val req = runCatching { JSON.parseToJsonElement(http(ctl, "/api/join/${t}r")).jsonObject }.getOrNull() ?: continue
+                    val pub = runCatching { Cipher.sivOpen(wk, Cipher.unb64(req["pub"].s())) }.getOrNull() ?: continue
+                    val (ct, ss) = Cipher.hybridEncap(pub)
+                    val box = Cipher.sivSeal(Cipher.hkdf(ss + wk, "fluidtv-join-v2"), body(ctl).toByteArray())
+                    http(ctl, "/api/join/${t}k", "PUT", js(mapOf("ct" to Cipher.b64(ct), "box" to Cipher.b64(box))).toString())
+                    break
+                }
+            }
+        }
         words
     }
 
@@ -234,16 +270,26 @@ object Sync {
     suspend fun join(ctl: Ctl, words: String) {
         val r = withContext(Dispatchers.IO) {
             if (ctl.D("server.url").s().isEmpty()) ServerFinder.find(ctl.ctx)?.let { u -> withContext(Dispatchers.Main) { ctl.d = ctl.d.with("server.url", js(u)) } }
-            val j = JSON.parseToJsonElement(http(ctl, "/api/join/${ticket(words)}")).jsonObject
-            JSON.parseToJsonElement(Crypto.open(wrapKey(words), Crypto.unb64(j["blob"].s())).decodeToString()).jsonObject
+            val t = ticket(words); val wk = wrapKey(words)
+            val j = JSON.parseToJsonElement(http(ctl, "/api/join/$t")).jsonObject
+            if (j["v"].s("1") != "2") return@withContext JSON.parseToJsonElement(Crypto.open(wk, Crypto.unb64(j["blob"].s())).decodeToString()).jsonObject
+            val me = Keys.device(ctl.ctx)
+            http(ctl, "/api/join/${t}r", "PUT", js(mapOf("pub" to Cipher.b64(Cipher.sivSeal(wk, me.pub)))).toString())
+            repeat(90) {
+                delay(2000)
+                val k = runCatching { JSON.parseToJsonElement(http(ctl, "/api/join/${t}k")).jsonObject }.getOrNull() ?: return@repeat
+                val ss = Cipher.hybridDecap(me, Cipher.unb64(k["ct"].s()))
+                return@withContext JSON.parseToJsonElement(Cipher.sivOpen(Cipher.hkdf(ss + wk, "fluidtv-join-v2"), Cipher.unb64(k["box"].s())).decodeToString()).jsonObject
+            }
+            error("The other TV did not answer. Keep Add another TV open on it and try again.")
         }
         Keys.set(ctl.ctx, Crypto.unb64(r["key"].s()))
         val st = JSON.decodeFromString(AppState.serializer(), r["snap"].s())
         val keep = listOf("tvId", "tvName", "sec", "via", "home", "stRoot", "stDir", "server")
         var d = st.d; keep.forEach { k -> ctl.d[k]?.let { d = JsonObject(d + (k to it)) } }
         d = JsonObject(d + ("server" to JsonObject(ctl.D("server").obj() + ("token" to js(r["token"].s())))))
-        ctl.profiles.clear(); ctl.profiles.addAll(st.profiles); ctl.d = JsonObject(d + ("syncSeq" to js(0))); ctl.onboarded = true
+        ctl.profiles.clear(); ctl.profiles.addAll(st.profiles)
+        ctl.d = JsonObject(d + mapOf("syncSeq" to js(0), "syncPending" to JsonArray(emptyList()), "syncKeys" to JsonObject(emptyMap()))); ctl.onboarded = true
         ctl.switchTo(ctl.D("defProf").s("me"))
     }
-
 }

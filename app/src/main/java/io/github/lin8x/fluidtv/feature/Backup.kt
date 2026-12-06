@@ -14,6 +14,9 @@ import com.jcraft.jsch.ChannelSftp
 import com.jcraft.jsch.JSch
 import io.github.lin8x.fluidtv.data.AppState
 import io.github.lin8x.fluidtv.data.Crypto
+import io.github.lin8x.fluidtv.data.Cipher
+import io.github.lin8x.fluidtv.data.BackupFormat
+import io.github.lin8x.fluidtv.data.EncMode
 import io.github.lin8x.fluidtv.data.JSON
 import io.github.lin8x.fluidtv.data.b
 import io.github.lin8x.fluidtv.data.i
@@ -40,14 +43,11 @@ import java.util.Locale
 import java.util.TimeZone
 
 /**
- * .fluidbak: "FLUIDBAK", version, flags, key id, optional PIN-wrapped key, then
- * AES-256-GCM(zstd(JSON)) with the header as additional data.
- * The JSON holds the whole FluidTV state (profiles, layouts, settings, PIN hashes) and your own pictures.
+ * Backups: the whole FluidTV state (profiles, layouts, settings, PIN hashes) and your own pictures,
+ * zstd-compressed, then sealed with the chosen encryption (see BackupFormat in data/Cipher.kt).
  */
 object Backup {
-    private val MAGIC = "FLUIDBAK".toByteArray()
-
-    class Header(val version: Int, val keyId: String, val pinWrap: String?)
+    class Header(val version: Int, val keyId: String, val pinWrap: String?, val mode: EncMode)
 
     fun pack(ctl: Ctl): ByteArray {
         val key = Keys.group(ctl.ctx)
@@ -58,42 +58,34 @@ object Backup {
             "images" to images, "made" to System.currentTimeMillis(), "tv" to ctl.D("tvName").s(Build.MODEL),
         )).toString().encodeToByteArray()
         val level = when (ctl.D("bkComp").s()) { "Fast" -> 3; "Balanced" -> 9; else -> 19 }
-        val z = Zstd.compress(payload, level)
-        val header = ByteArrayOutputStream().also { o ->
-            DataOutputStream(o).apply {
-                write(MAGIC); writeByte(1)
-                val wrap = Keys.pinWrap(ctl)
-                writeByte(if (wrap != null) 1 else 0); writeUTF(Keys.id(key)); if (wrap != null) writeUTF(wrap)
-            }
-        }.toByteArray()
-        return header + Crypto.seal(key, z, header)
+        val mode = Keys.mode(ctl)
+        return BackupFormat.write(mode, key, Zstd.compress(payload, level), if (mode == EncMode.OFF) null else Keys.pinWrap(ctl))
     }
 
     fun header(b: ByteArray): Pair<Header, Int> {
-        val inp = DataInputStream(b.inputStream())
-        val m = ByteArray(8); inp.readFully(m); require(m.contentEquals(MAGIC)) { "Not a FluidTV backup" }
-        val v = inp.readUnsignedByte(); val flags = inp.readUnsignedByte(); val id = inp.readUTF()
-        val wrap = if (flags and 1 != 0) inp.readUTF() else null
-        return Header(v, id, wrap) to (b.size - inp.available())
+        val h = BackupFormat.header(b)
+        return Header(h.version, h.keyId, h.pinWrap, h.mode) to h.size
     }
 
     /** Opens a backup with this TV's key, or with a PIN or recovery words. */
     fun open(ctl: Ctl, b: ByteArray, pin: String? = null, words: String? = null): Pair<JsonObject, ByteArray> {
-        val (h, off) = header(b)
+        val (h, _) = header(b)
         val candidates = listOfNotNull(
             Keys.group(ctl.ctx).takeIf { Keys.id(it) == h.keyId },
             words?.let { Keys.fromWords(it) },
-            if (pin != null && h.pinWrap != null) Keys.unwrapWithPin(h.pinWrap, pin) else null,
-        )
+            if (pin != null && h.pinWrap != null) Cipher.unwrapWithSecret(h.pinWrap, pin) else null,
+        ).ifEmpty { if (h.mode == EncMode.OFF) listOf(Keys.group(ctl.ctx)) else emptyList() }
         for (k in candidates) {
-            val plain = runCatching { Crypto.open(k, b.copyOfRange(off, b.size), b.copyOfRange(0, off)) }.getOrNull() ?: continue
+            val plain = runCatching { BackupFormat.read(b, k) }.getOrNull() ?: continue
             val json = Zstd.decompress(plain, Zstd.getFrameContentSize(plain).toInt().takeIf { it > 0 } ?: (plain.size * 20))
-            return JSON.parseToJsonElement(json.decodeToString()).jsonObject to k
+            return JSON.parseToJsonElement(json.decodeToString()).jsonObject to (if (h.mode == EncMode.OFF && Keys.id(k) != h.keyId) k else k)
         }
         error(if (h.pinWrap != null) "Wrong PIN or recovery key" else "This backup needs its recovery key")
     }
 
-    fun needsSecret(ctl: Ctl, b: ByteArray): Boolean = runCatching { header(b).first.keyId != Keys.id(Keys.group(ctl.ctx)) }.getOrDefault(true)
+    fun needsSecret(ctl: Ctl, b: ByteArray): Boolean = runCatching {
+        val h = header(b).first; h.mode != EncMode.OFF && h.keyId != Keys.id(Keys.group(ctl.ctx))
+    }.getOrDefault(true)
 
     /** Puts a backup's state back, and joins its key so later backups and sync match. */
     fun restore(ctl: Ctl, payload: JsonObject, key: ByteArray) {
@@ -134,6 +126,9 @@ object Dests {
             "Nextcloud" -> DavDest(url(host, port, 443) + "/remote.php/dav/files/${enc(user)}/" + folder, user, pass)
             "SMB (Windows share)" -> SmbDest(host, user, pass, folder)
             "S3-compatible" -> S3Dest(url(host, port, 443), user, pass, folder)
+            "FTP" -> FtpDest(host, if (port > 0) port else 21, user, pass, false, folder)
+            "FTPS" -> FtpDest(host, if (port > 0) port else 21, user, pass, true, folder)
+            "Google Drive" -> DriveDest(user, pass, b["token"].s(), folder)
             else -> error("Unknown kind $type")
         }
     }
@@ -287,3 +282,98 @@ fun Ctl.bkPlaces(): List<JsonObject> = (D("bks") as? JsonArray).orEmpty().map { 
 fun Ctl.setBkPlaces(l: List<JsonObject>) = set("D.bks", l)
 fun Ctl.updateBkPlace(i: Int, f: (JsonObject) -> JsonObject) = setBkPlaces(bkPlaces().mapIndexed { k, p -> if (k == i) f(p) else p })
 fun JsonObject.put(k: String, v: Any?) = JsonObject(this + (k to js(v)))
+
+/** FTP and FTPS (explicit TLS on any port, implicit TLS on 990). */
+class FtpDest(private val host: String, private val port: Int, private val user: String, private val pass: String, private val tls: Boolean, private val dir: String) : Dest {
+    private fun <T> session(f: (org.apache.commons.net.ftp.FTPClient) -> T): T {
+        val c = if (tls) org.apache.commons.net.ftp.FTPSClient(port == 990) else org.apache.commons.net.ftp.FTPClient()
+        c.connectTimeout = 10_000; c.setDataTimeout(java.time.Duration.ofSeconds(60))
+        c.connect(host, port)
+        try {
+            require(c.login(user.ifEmpty { "anonymous" }, pass)) { "FTP sign-in failed" }
+            if (c is org.apache.commons.net.ftp.FTPSClient) { c.execPBSZ(0); c.execPROT("P") }
+            c.enterLocalPassiveMode(); c.setFileType(org.apache.commons.net.ftp.FTP.BINARY_FILE_TYPE)
+            dir.split('/').filter { it.isNotEmpty() }.forEach { seg -> if (!c.changeWorkingDirectory(seg)) { c.makeDirectory(seg); require(c.changeWorkingDirectory(seg)) { "Can't open folder $seg" } } }
+            return f(c)
+        } finally { runCatching { c.logout() }; runCatching { c.disconnect() } }
+    }
+    override fun put(name: String, data: ByteArray) = session { require(it.storeFile(name, data.inputStream())) { "FTP said ${it.replyString.trim()}" } }
+    override fun get(name: String) = session { c -> java.io.ByteArrayOutputStream().also { require(c.retrieveFile(name, it)) { "FTP said ${c.replyString.trim()}" } }.toByteArray() }
+    override fun list() = session { c -> c.listFiles().filter { it.isFile }.sortedByDescending { it.timestamp?.timeInMillis ?: 0 }.map { it.name to it.size } }
+    override fun delete(name: String) { session { it.deleteFile(name) } }
+}
+
+/**
+ * Google Drive without Google libraries or Play Services: the OAuth 2.0 device flow (you sign in on
+ * your phone or PC) and plain HTTPS calls to the Drive v3 API. FluidTV asks only for drive.file,
+ * so it sees nothing but the files it made itself, in one folder.
+ */
+class DriveDest(private val clientId: String, private val secret: String, private val refresh: String, private val folder: String) : Dest {
+    private val api = "https://www.googleapis.com"
+    private fun access(): String {
+        require(refresh.isNotEmpty()) { "Sign in with Google first" }
+        val r = Drive.post("https://oauth2.googleapis.com/token", "client_id=${Dests.enc(clientId)}&client_secret=${Dests.enc(secret)}&refresh_token=${Dests.enc(refresh)}&grant_type=refresh_token")
+        return JSON.parseToJsonElement(r).jsonObject["access_token"]!!.jsonPrimitive.content
+    }
+    private fun call(url: String, tok: String, method: String = "GET", body: ByteArray? = null, type: String? = null): ByteArray {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.requestMethod = method; c.connectTimeout = 10_000; c.readTimeout = 120_000; c.setRequestProperty("Authorization", "Bearer $tok")
+        if (body != null) { c.doOutput = true; type?.let { c.setRequestProperty("Content-Type", it) }; c.setFixedLengthStreamingMode(body.size); c.outputStream.use { it.write(body) } }
+        val code = c.responseCode
+        require(code in 200..299) { "Google Drive said $code ${runCatching { c.errorStream?.bufferedReader()?.readText()?.take(120) }.getOrNull() ?: ""}" }
+        return c.inputStream.use { it.readBytes() }.also { c.disconnect() }
+    }
+    private fun q(s: String) = Dests.enc(s)
+    private fun folderId(tok: String): String {
+        val name = folder.ifEmpty { "FluidTV" }.replace("'", "")
+        val found = JSON.parseToJsonElement(call("$api/drive/v3/files?q=${q("name='$name' and mimeType='application/vnd.google-apps.folder' and trashed=false")}&fields=files(id)", tok).decodeToString())
+            .jsonObject["files"]!!.jsonArray.firstOrNull()?.jsonObject?.get("id")?.jsonPrimitive?.content
+        if (found != null) return found
+        val made = call("$api/drive/v3/files?fields=id", tok, "POST", """{"name":"$name","mimeType":"application/vnd.google-apps.folder"}""".toByteArray(), "application/json")
+        return JSON.parseToJsonElement(made.decodeToString()).jsonObject["id"]!!.jsonPrimitive.content
+    }
+    private fun files(tok: String, fid: String) = JSON.parseToJsonElement(call("$api/drive/v3/files?q=${q("'$fid' in parents and trashed=false")}&fields=files(id,name,size)&orderBy=name%20desc&pageSize=1000", tok).decodeToString())
+        .jsonObject["files"]!!.jsonArray.map { it.jsonObject }
+    override fun put(name: String, data: ByteArray) {
+        val tok = access(); val fid = folderId(tok)
+        val existing = files(tok, fid).firstOrNull { it["name"]!!.jsonPrimitive.content == name }?.get("id")?.jsonPrimitive?.content
+        if (existing != null) { call("$api/upload/drive/v3/files/$existing?uploadType=media", tok, "PATCH", data, "application/octet-stream"); return }
+        val b = "fluidtv${System.nanoTime()}"
+        val body = ("--$b\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{\"name\":\"$name\",\"parents\":[\"$fid\"]}\r\n--$b\r\nContent-Type: application/octet-stream\r\n\r\n").toByteArray() + data + "\r\n--$b--\r\n".toByteArray()
+        call("$api/upload/drive/v3/files?uploadType=multipart", tok, "POST", body, "multipart/related; boundary=$b")
+    }
+    override fun get(name: String): ByteArray {
+        val tok = access(); val id = files(tok, folderId(tok)).firstOrNull { it["name"]!!.jsonPrimitive.content == name }?.get("id")?.jsonPrimitive?.content ?: error("Not found in Google Drive")
+        return call("$api/drive/v3/files/$id?alt=media", tok)
+    }
+    override fun list(): List<Pair<String, Long>> { val tok = access(); return files(tok, folderId(tok)).map { it["name"]!!.jsonPrimitive.content to (it["size"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0L) } }
+    override fun delete(name: String) {
+        val tok = access(); files(tok, folderId(tok)).firstOrNull { it["name"]!!.jsonPrimitive.content == name }?.get("id")?.jsonPrimitive?.content?.let { call("$api/drive/v3/files/$it", tok, "DELETE") }
+    }
+}
+
+/** Google sign-in with the device flow: show a code, the person confirms it on another device. */
+object Drive {
+    const val SCOPE = "https://www.googleapis.com/auth/drive.file"
+    fun post(url: String, form: String): String {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 10_000; c.readTimeout = 20_000
+        c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+        c.outputStream.use { it.write(form.toByteArray()) }
+        val code = c.responseCode
+        val t = (if (code < 400) c.inputStream else c.errorStream).bufferedReader().use { it.readText() }
+        if (code >= 400 && !t.contains("authorization_pending") && !t.contains("slow_down")) error("Google said $code")
+        return t
+    }
+    /** Returns (verification URL, user code, device code, poll seconds). */
+    fun start(clientId: String): List<String> {
+        val j = JSON.parseToJsonElement(post("https://oauth2.googleapis.com/device/code", "client_id=${Dests.enc(clientId)}&scope=${Dests.enc(SCOPE)}")).jsonObject
+        return listOf(j["verification_url"]!!.jsonPrimitive.content, j["user_code"]!!.jsonPrimitive.content, j["device_code"]!!.jsonPrimitive.content, j["interval"]?.jsonPrimitive?.content ?: "5")
+    }
+    /** Null while waiting; the refresh token once signed in. */
+    fun poll(clientId: String, secret: String, device: String): String? {
+        val j = JSON.parseToJsonElement(post("https://oauth2.googleapis.com/token", "client_id=${Dests.enc(clientId)}&client_secret=${Dests.enc(secret)}&device_code=${Dests.enc(device)}&grant_type=urn:ietf:params:oauth:grant-type:device_code")).jsonObject
+        j["error"]?.jsonPrimitive?.content?.let { if (it == "authorization_pending" || it == "slow_down") return null else error("Google: $it") }
+        return j["refresh_token"]?.jsonPrimitive?.content ?: error("Google did not send a refresh token")
+    }
+}

@@ -357,7 +357,8 @@ func syncHandler(w http.ResponseWriter, r *http.Request) {
 // It is readable once, for ten minutes. The words themselves never reach this server.
 func join(w http.ResponseWriter, r *http.Request) {
 	id, ok := safeName(strings.TrimPrefix(r.URL.Path, "/api/join/"))
-	if !ok || len(id) != 32 {
+	// 32 hex chars, plus "r" (the new TV's public key) or "k" (the sealed answer) for the post-quantum join.
+	if !ok || len(id) < 32 || len(id) > 33 {
 		fail(w, 400, "bad ticket")
 		return
 	}
@@ -366,11 +367,17 @@ func join(w http.ResponseWriter, r *http.Request) {
 	defer mu.Unlock()
 	switch r.Method {
 	case http.MethodPut:
-		if !authed(r) {
+		// The new TV has no token yet; it may only leave its public key ("r"), which is small.
+		newTV := len(id) == 33 && strings.HasSuffix(id, "r")
+		if !newTV && !authed(r) {
 			fail(w, 401, "not connected")
 			return
 		}
-		b, _ := io.ReadAll(io.LimitReader(r.Body, 4<<20))
+		limit := int64(4 << 20)
+		if newTV {
+			limit = 64 << 10
+		}
+		b, _ := io.ReadAll(io.LimitReader(r.Body, limit))
 		os.MkdirAll(filepath.Dir(p), 0o700)
 		must(os.WriteFile(p, b, 0o600))
 		writeOut(w, 200, map[string]bool{"ok": true})

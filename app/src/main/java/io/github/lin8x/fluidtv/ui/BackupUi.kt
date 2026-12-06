@@ -238,7 +238,8 @@ fun BkPlaces(l: Layer) {
 fun BkAdd() {
     val ctl = LocalCtl.current; val look = LocalLook.current
     val desc = mapOf("Fluid server" to "Your own FluidTV server", "Folder on this TV" to "A folder in Files", "USB drive" to "A plugged-in drive", "Nextcloud" to "Your own cloud",
-        "S3-compatible" to "B2, Wasabi, MinIO, AWS", "SMB (Windows share)" to "A shared folder on a PC or NAS")
+        "S3-compatible" to "B2, Wasabi, MinIO, AWS", "SMB (Windows share)" to "A shared folder on a PC or NAS",
+        "Google Drive" to "Sign in on your phone, no Google apps needed", "FTPS" to "FTP with TLS", "FTP" to "Plain FTP, not encrypted in transit")
     CardBox("Add a backup place", "Pick what kind. You can add as many of each as you like.", 860) {
         FlowRowCompat(PORTS.size, 12) { k ->
             val t = PORTS.keys.elementAt(k)
@@ -274,6 +275,15 @@ fun BkEdit(l: Layer) {
         item { SRow("be_type", "Kind", "OK changes it", right = { T(t, 16, 600) }) {
             val ks = PORTS.keys.toList(); val nt = ks[(ks.indexOf(t) + 1) % ks.size]; ctl.updateBkPlace(i) { it.put("type", nt).put("port", PORTS[nt] ?: 0) }
         } }
+        if (t == "Google Drive") {
+            item { SRow("be_cid", "OAuth client ID", "From Google Cloud Console: an OAuth client of type \"TVs and Limited Input devices\". FluidTV ships no Google client of its own.",
+                right = { T(if (b["user"].s().isEmpty()) "Not set" else "Set", 16, 600) }) { field("user", "OAuth client ID") } }
+            item { SRow("be_csec", "OAuth client secret", right = { T(if (b["pass"].s().isEmpty()) "Not set" else "Saved", 16, 600) }) { field("pass", "OAuth client secret", mask = true) } }
+            item { SRow("be_gsign", if (b["token"].s().isEmpty()) "Sign in with Google" else "Signed in · sign in again", "FluidTV only gets access to the files it creates (drive.file).") {
+                if (b["user"].s().isEmpty() || b["pass"].s().isEmpty()) ctl.toast("Add the client ID and secret first") else ctl.push("gsign", "i" to i)
+            } }
+        }
+        if (t == "FTP") item { Note("Plain FTP sends your password unencrypted. The backup file itself is still encrypted unless encryption is Off. Prefer FTPS or SFTP.") }
         if (t == "Fluid server") item { SRow("be_srv", "Server", ctl.D("server.url").s().ifEmpty { "Not connected" }, right = { T("›", 18, 700) }) { ctl.push("server") } }
         if (net) {
             item { SRow("be_host", "Address", right = { T(b["host"].s().ifEmpty { "Not set" }, 16, 600) }) { field("host", "Address (like nas.local or 192.168.1.20)") } }
@@ -368,5 +378,40 @@ fun ServerCard() {
         }
         SRow("sv1", "Type its address", "Like 192.168.1.5:8686") { ctl.push("kb", "t" to "Server address", "v" to "http://", "url" to true, "cb" to { v: String -> ctl.pop(); ctl.connectServer(v) }) }
         if (url.isNotEmpty()) SRow("sv2", "Disconnect", danger = true) { ctl.pop(); ctl.set("D.server", mapOf("url" to "", "token" to "", "name" to "")); ctl.toast("Disconnected") }
+    }
+}
+
+/** Google device sign-in: open the URL on another device and type the code. */
+@Composable
+fun GoogleSignIn(l: Layer) {
+    val ctl = LocalCtl.current; val look = LocalLook.current
+    val i = l.d["i"] as Int
+    val b = ctl.bkPlaces().getOrNull(i) ?: run { ctl.pop(); return }
+    var info by remember { mutableStateOf<List<String>?>(null) }
+    var err by remember { mutableStateOf<String?>(null) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        val r = withContext(Dispatchers.IO) { runCatching { io.github.lin8x.fluidtv.feature.Drive.start(b["user"].s()) } }
+        r.onFailure { err = it.message }.onSuccess { inf ->
+            info = inf
+            val every = (inf[3].toLongOrNull() ?: 5) * 1000
+            repeat(180) {
+                kotlinx.coroutines.delay(every)
+                val tok = withContext(Dispatchers.IO) { runCatching { io.github.lin8x.fluidtv.feature.Drive.poll(b["user"].s(), b["pass"].s(), inf[2]) } }
+                tok.onFailure { err = it.message; return@LaunchedEffect }
+                tok.getOrNull()?.let { t -> ctl.updateBkPlace(i) { it.put("token", t).put("st", "ok") }; ctl.pop(); ctl.toast("Signed in to Google Drive"); return@LaunchedEffect }
+            }
+        }
+    }
+    CardBox("Sign in with Google", "On your phone or computer, open the address and type the code. FluidTV never sees your Google password.", 820) {
+        val inf = info
+        Row(Modifier.padding(horizontal = 16.u), horizontalArrangement = Arrangement.spacedBy(24.u)) {
+            if (inf != null) Qr(inf[0], 200)
+            Column {
+                T(inf?.get(0) ?: err ?: "Asking Google for a code…", 22, 800, if (err != null) look.tmut else look.tfg, lines = 2)
+                if (inf != null) T(inf[1], 44, 800, look.acc)
+                if (inf != null) T("Waiting for you to confirm…", 15, 500, look.tmut)
+            }
+        }
+        Box(Modifier.padding(16.u)) { Btn("Cancel", "gsx", def = true) { ctl.pop() } }
     }
 }

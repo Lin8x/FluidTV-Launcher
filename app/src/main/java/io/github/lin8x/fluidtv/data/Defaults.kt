@@ -160,7 +160,7 @@ fun defD(): JsonObject = jo(
     "vm" to jo("proto" to "WireGuard", "srv" to "", "port" to "51820", "key" to "", "dns" to "1.1.1.1"),
     "wgConf" to "", "killsw" to 0, "dns" to "Private",
     "randMac" to 1, "netBlock" to emptyMap<String, Any>(),
-    "enc" to 1, "crash" to "Off", "atRest" to 1, "pinKey" to 1, "autoWipe" to 0,
+    "enc" to 1, "encMode" to "Standard", "crash" to "Off", "atRest" to 1, "pinKey" to 1, "autoWipe" to 0,
     "home" to "Both", "backup" to "Every change", "channel" to "Stable", "autoUpd" to 0,
     "bkComp" to "Maximum", "bkKeep" to "Last 30", "bkLast" to 0L,
     "br" to jo("on" to 1, "engine" to "DuckDuckGo", "ads" to 1, "nav" to "Smart focus", "reader" to 1, "priv" to 0,
@@ -220,6 +220,8 @@ val PERM_NO = mapOf(
 val PORTS = linkedMapOf<String, Int?>(
     "Fluid server" to 8686, "Folder on this TV" to null, "SFTP" to 22, "WebDAV" to 443,
     "SMB (Windows share)" to 445, "S3-compatible" to 443, "Nextcloud" to 443, "USB drive" to null,
+    "FTPS" to 21, "FTP" to 21, "Google Drive" to null,
 )
 val BK_GLYPH = mapOf("Fluid server" to "shield", "SFTP" to "key", "WebDAV" to "globe", "SMB (Windows share)" to "grid",
-    "S3-compatible" to "cloud", "Nextcloud" to "globe", "USB drive" to "box", "Folder on this TV" to "folder")
+    "S3-compatible" to "cloud", "Nextcloud" to "globe", "USB drive" to "box", "Folder on this TV" to "folder",
+    "FTP" to "updown", "FTPS" to "updown", "Google Drive" to "cloud")

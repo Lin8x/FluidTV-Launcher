@@ -16,6 +16,9 @@ zstd = "1.5.7-29"
 zxing = "3.5.4"
 smbj = "0.15.0"
 jsch = "2.28.9"
+bouncycastle = "1.87"
+commonsNet = "3.13.0"
+junit = "4.13.2"
 wireguard = "1.0.20260102"
 
 [libraries]
@@ -38,6 +41,9 @@ zstd-jni = { module = "com.github.luben:zstd-jni", version.ref = "zstd" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 smbj = { module = "com.hierynomus:smbj", version.ref = "smbj" }
 jsch = { module = "com.github.mwiede:jsch", version.ref = "jsch" }
+bouncycastle = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
+commons-net = { module = "commons-net:commons-net", version.ref = "commonsNet" }
+junit = { module = "junit:junit", version.ref = "junit" }
 wireguard-tunnel = { module = "com.wireguard.android:tunnel", version.ref = "wireguard" }
 
 [plugins]

@@ -306,7 +306,8 @@ object SettingsModel {
             listOf(
                 Ac("Encrypted at rest on this TV", "atrest", "FluidTV's settings and secrets on this TV are always encrypted with AES-256-GCM, with the key kept in the Android Keystore. PINs are stored only as salted hashes.", { _ -> "Always on" }),
                 Tg("D.pinKey", "Protect backups with my PIN", h = "Turns on by itself when you set a PIN. Mixes your PIN into the backup key (PBKDF2), so a backup file cannot be opened without your PIN or your recovery key."),
-                Tg("D.enc", "End-to-end encrypted backups and sync", h = "AES-256-GCM with a random key that only your TVs have. Your server and backup places only store scrambled data."),
+                Cy("D.encMode", "Backups and sync", listOf("Off", "Standard", "Strong"), set = { c, v -> c.set("D.encMode", v); c.set("D.enc", if (v == "Off") 0 else 1); if (c.hasPin()) c.toast("Set your ${c.pwName()} again so backups can also open with it") },
+                    h = "Standard: AES-256-GCM with a key only your TVs have. Strong: AES-256-GCM-SIV with a new key per file, Argon2id for your PIN, and post-quantum (X25519 + ML-KEM-768) keys when a TV joins; slower on small boxes. Off: backups and sync are only compressed, so your server and backup places can read them. Older backups keep opening whatever you pick."),
                 Ac("Show recovery key", "recov", "Shown after your PIN. Keep it somewhere safe: it unlocks your backups if you forget the PIN."))
         }),
         Sec("Performance", "pulse", sum = { c -> "Lite mode ${c.str("lite").lowercase()}" }, rows = { _ ->

@@ -53,6 +53,7 @@ fun LayerView(l: Layer) {
         "bkadd" -> BkAdd()
         "bkedit" -> BkEdit(l)
         "bkmenu" -> BkMenu(l)
+        "gsign" -> GoogleSignIn(l)
         "bkversions" -> BkVersions()
         "reckey" -> RecKey()
         "server" -> ServerCard()

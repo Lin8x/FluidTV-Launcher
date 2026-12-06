@@ -82,6 +82,9 @@ dependencies {
     implementation(libs.wireguard.tunnel)
     implementation("${libs.zstd.jni.get().module}:${libs.versions.zstd.get()}@aar")
     implementation(libs.jsch)
+    implementation(libs.bouncycastle)
+    implementation(libs.commons.net)
+    testImplementation(libs.junit)
     implementation(libs.smbj)
     debugImplementation(libs.compose.ui.tooling)
 }
