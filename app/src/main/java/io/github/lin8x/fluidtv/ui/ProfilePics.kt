@@ -103,7 +103,7 @@ fun Avatar(p: Profile, size: Int, fontSize: Int = (size * 0.5).toInt()) {
     val pic = p.pic
     Box(Modifier.size(size.u).clip(CircleShape).background(Color(p.c)), contentAlignment = Alignment.Center) {
         when {
-            pic.startsWith("builtin:") -> Canvas(Modifier.fillMaxSize().padding((size * .06f).u)) { drawAnimal(pic.removePrefix("builtin:").toIntOrNull() ?: 0) }
+            pic.startsWith("builtin:") -> Canvas(Modifier.fillMaxSize().padding((size * .06f).u).clip(CircleShape)) { drawAnimal(pic.removePrefix("builtin:").toIntOrNull() ?: 0) }
             pic.endsWith(".bin") -> {
                 val bmp by produceState(picCache[pic], pic) { if (value == null) value = withContext(Dispatchers.IO) { loadPic(ctl, pic) } }
                 bmp?.let { Image(it, p.n, Modifier.fillMaxSize().padding((size * .04f).u).clip(CircleShape), contentScale = ContentScale.Crop) } ?: Letter(p, size, fontSize)
