@@ -70,6 +70,9 @@ class MainActivity : ComponentActivity() {
         if (android.os.Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!(ctl.ready && ctl.bool("blurRecents")))
     }
 
+    // TVs use the Back key, not the back gesture. Handling the key directly lets "hold Back" work
+    // (panic shortcut, skip auto-start); a normal press still goes through ctl.back().
+    @android.annotation.SuppressLint("GestureBackNavigation", "RestrictedApi")
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         if (!ctl.ready) return true
         ctl.userActive()

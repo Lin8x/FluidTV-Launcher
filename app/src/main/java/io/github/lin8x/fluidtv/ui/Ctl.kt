@@ -62,7 +62,7 @@ class FocusRoot(val id: String) {
 /** An overlay: a menu, a side panel, the keyboard, the lock screen. [d] is its little bag of state. */
 class Layer(val t: String, args: Map<String, Any?> = emptyMap()) {
     val d = mutableStateMapOf<String, Any?>().apply { putAll(args) }
-    val root = FocusRoot(t + "#" + SystemClock.uptimeNanos())
+    val root = FocusRoot(t + "#" + System.nanoTime())
     var gen by mutableStateOf(0)
     fun refresh() { gen++ }
     @Suppress("UNCHECKED_CAST") operator fun <T> get(k: String): T = d[k] as T

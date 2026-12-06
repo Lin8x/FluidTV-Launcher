@@ -132,6 +132,13 @@ fun BrowserScreen() {
                             return null
                         }
                         override fun onPageStarted(v: WebView, u: String?, f: Bitmap?) { st.loading = true }
+                        // A page that runs out of memory must not take the launcher down with it.
+                        override fun onRenderProcessGone(v: WebView, d: android.webkit.RenderProcessGoneDetail): Boolean {
+                            (v.parent as? android.view.ViewGroup)?.removeView(v); v.destroy()
+                            if (st.web === v) st.web = null
+                            st.url = null; ctl.toast("That page used too much memory and was closed")
+                            return true
+                        }
                         override fun onPageFinished(v: WebView, u: String?) { st.loading = false; st.title = v.title ?: ""; if (u != null && !u.startsWith("data:")) st.url = u }
                     }
                     loadUrl(url)
