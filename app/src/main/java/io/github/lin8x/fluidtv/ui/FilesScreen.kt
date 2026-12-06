@@ -104,6 +104,7 @@ fun FilesScreen() {
     }
     val canRead = root.exists() || root.mkdirs()
     val items = remember(dir, st.sort, st.gen) {
+        if (dir == root) ctl.places()   // makes sure the place folders exist before listing
         val l = dir.listFiles()?.filter { !it.name.startsWith(".") }.orEmpty()
         val by: Comparator<File> = when (st.sort) {
             "Newest" -> compareByDescending { it.lastModified() }; "Size" -> compareByDescending { fBytes(it) }

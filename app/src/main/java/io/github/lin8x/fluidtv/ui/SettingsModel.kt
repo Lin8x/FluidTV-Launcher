@@ -345,14 +345,14 @@ object SettingsModel {
             val on = bks.count { it["on"].b() }; val bad = bks.count { it["on"].b() && it["st"].s() == "fail" }
             listOf(
                 Nt("Every backup is one small .fluidbak file: compressed with zstd, then end-to-end encrypted (AES-256-GCM) before it leaves the TV. It goes to every place that is on."),
-                Ac("Your FluidTV server", "srvset", "The Docker companion server on your network: backups, sync between TVs, file sharing and the phone remote.", { cc -> cc.D("server.url").s().ifEmpty { "Not connected" } }),
+                Ac("Your FluidTV server", "srvset", "The Docker companion server on your network: backups, sync between TVs and sharing files with your PC.", { cc -> cc.D("server.url").s().ifEmpty { "Not connected" } }),
                 Ac("Backup places", "bkplaces", "Your FluidTV server, NAS, cloud, USB and more. Add as many as you like, turn each on or off.", { _ -> "$on on" + if (bad > 0) " · $bad failing" else "" }),
                 Ac("Add a backup place", "bkadd"),
                 Hd("Schedule and file"),
                 Cy("D.bkComp", "Compression", listOf("Maximum", "Balanced", "Fast"), h = "Maximum makes the smallest file and takes a few extra seconds."),
                 Cy("D.backup", "How often", listOf("Every change", "Daily", "Weekly", "Off")),
                 Cy("D.bkKeep", "Keep", listOf("Last 5", "Last 30", "Forever")),
-                Ac("Back up now", "bknow", "Sends one backup to all $on places that are on.", { cc -> cc.D("bkLast").l().let { if (it > 0) ago(it) else "Never" } }),
+                Ac("Back up now", "bknow", if (on == 1) "Sends one backup to the place that is on." else "Sends one backup to all $on places that are on.", { cc -> cc.D("bkLast").l().let { if (it > 0) ago(it) else "Never" } }),
                 Ac("Save a backup file to Files", "bkfile"),
                 Ac("Restore from a file…", "bkrestore"),
                 Ac("Restore an earlier version", "bkver"))

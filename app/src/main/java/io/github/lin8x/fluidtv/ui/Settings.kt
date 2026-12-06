@@ -136,7 +136,8 @@ fun SettingsPanel(l: Layer) {
                 item { SRow("back", "‹ ${SettingsModel.GROUPS[SettingsModel.groupOf(s)].n}") { ctl.back() } }
                 if (sec.prev) item { PreviewTiles() }
                 if (sec.n == "Screensaver") item { Box(Modifier.padding(horizontal = 16.u, vertical = 8.u).size(420.u, 236.u).clip(RoundedCornerShape(14.u))) { Saver(preview = true) } }
-                items(rows.size) { k -> SetRow(rows[k], k == 0) }
+                val firstFocus = rows.indexOfFirst { it !is Nt && it !is Hd }
+                items(rows.size) { k -> SetRow(rows[k], k == firstFocus) }
                 if (rows.any { ctl.canReset(it) }) item {
                     SRow("secreset", "Reset ${sec.n.lowercase()} to default", "Menu on any single option resets just that one", glyph = "undo") {
                         ctl.resetRows(rows.filter { ctl.canReset(it) }, sec.n)
