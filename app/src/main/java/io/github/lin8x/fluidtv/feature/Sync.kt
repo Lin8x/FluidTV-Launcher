@@ -60,7 +60,7 @@ object Sync {
     private var job: Job? = null
 
     /** Never leaves this TV when "Each TV keeps its own network, display and sound" is on. */
-    private val LOCAL = listOf("sec", "via", "vpn", "wgConf", "vm", "killsw", "home", "homePaused", "permAsked", "stRoot", "stDir", "stTree", "tvName", "tvId", "tvOwn",
+    private val LOCAL = listOf("sec", "via", "vpn", "wgConf", "vm", "killsw", "home", "homePaused", "obState", "permAsked", "stRoot", "stDir", "stTree", "tvName", "tvId", "tvOwn",
         "bootSeen", "wrong", "ob", "server", "syncPending", "syncKeys", "syncClock", "argon", "syncHist", "syncSeq", "syncTs", "pc", "geoCity", "lat", "lon", "bkLast", "bks")
 
     private fun category(p: String, k: String): String = when {

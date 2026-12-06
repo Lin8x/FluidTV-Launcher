@@ -2,9 +2,11 @@ package io.github.lin8x.fluidtv.ui
 
 import androidx.compose.runtime.Composable
 
-// Placeholders for screens built in later phases.
-
-@Composable fun OtherScreen(s: String) = Header(s, "Coming in a later phase")
+/** A screen name FluidTV doesn't know (an old link or a typo in an intent): go home instead of a blank page. */
+@Composable fun OtherScreen(@Suppress("UNUSED_PARAMETER") s: String) {
+    val ctl = LocalCtl.current
+    androidx.compose.runtime.LaunchedEffect(s) { ctl.goHome() }
+}
 
 
 

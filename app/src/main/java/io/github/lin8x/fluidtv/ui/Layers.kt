@@ -76,7 +76,7 @@ fun LayerView(l: Layer) {
         "qr" -> QrCard(l)
         "doc" -> DocPanel(l)
         "saver" -> Saver(photosOnly = l.d["photos"] == true)
-        else -> CardBox(l.t, "Coming in a later phase") { Btn("Close", "x", def = true) { ctl.pop() } }
+        else -> androidx.compose.runtime.LaunchedEffect(l) { ctl.pop() }
     }
 }
 

@@ -41,6 +41,7 @@ import io.github.lin8x.fluidtv.feature.Perms
 import io.github.lin8x.fluidtv.feature.ServerFinder
 import io.github.lin8x.fluidtv.feature.requestPerm
 
+private val OB_SAVE = listOf("people", "home", "mode", "preset", "lock", "server", "phone", "homeTried")
 val OB = listOf("welcome", "name", "people", "home", "perms", "layout", "look", "remote", "lock", "connect", "done")
 
 /** First-run setup and the welcome tour (mockup v6j). State lives in the layer's bag. */
@@ -49,22 +50,32 @@ fun Setup(l: Layer) {
     val ctl = LocalCtl.current; val look = LocalLook.current
     val tour = l.d["tour"] == true
     if (l.d["o"] == null) {
+        // Android may close FluidTV while one of its own screens is open (2 GB boxes do), so the
+        // first-run setup picks up where it was: the step and the simple choices are saved.
+        val saved = if (tour) null else ctl.D("obState") as? kotlinx.serialization.json.JsonObject
         l.d["o"] = mutableMapOf<String, Any?>(
-            "name" to if (tour) ctl.profiles.first { it.kind == "owner" }.n else "", "people" to "all", "home" to ctl.D("home").s("Both").lowercase().let { if (it == "accessibility") "acc" else it },
+            "name" to ctl.profiles.first { it.kind == "owner" }.n.takeIf { tour || it != "Me" }.orEmpty(), "people" to "all", "home" to ctl.D("home").s("Both").lowercase().let { if (it == "accessibility") "acc" else it },
             "mode" to ctl.str("mode"), "preset" to (ctl.str("preset").takeIf { it in listOf("Shelf", "Cards", "Glass", "Neon", "Minimal", "Bubbles") } ?: "Shelf"),
             "lock" to "pin", "server" to "yes", "phone" to "later")
+        @Suppress("UNCHECKED_CAST") val m = l.d["o"] as MutableMap<String, Any?>
+        saved?.forEach { (k, v) -> if (k == "st") l.d["st"] = v.i(0).coerceIn(0, OB.lastIndex) else if (k in OB_SAVE) m[k] = v.s() }
     }
     @Suppress("UNCHECKED_CAST") val o = l.d["o"] as MutableMap<String, Any?>
     val st = (l.d["st"] as? Int) ?: 0
     val s = OB[st]
     var gen by remember { mutableStateOf(0) }
     fun re(focus: String? = null) { gen++; l.root.want = focus; l.root.last = null; l.root.saved = null; ctl.refocus++ }
-    fun go(n: Int) { l.d["st"] = n.coerceIn(0, OB.lastIndex); re() }
+    fun go(n: Int) {
+        l.d["st"] = n.coerceIn(0, OB.lastIndex)
+        if (!tour) ctl.set("D.obState", kotlinx.serialization.json.JsonObject(OB_SAVE.mapNotNull { k -> (o[k] as? String)?.let { k to js(it) } }.toMap() + ("st" to js(l.d["st"]))))
+        re()
+    }
     l.d["back"] = { if (o["pq"] != null) { permBack(o); re("pa") } else if (st > 0) go(st - 1) }
     fun finish() {
         val owner = ctl.profiles.first { it.kind == "owner" }
         if (owner.n.isBlank()) ctl.setProfile(owner.id) { it.copy(n = (o["name"] as? String)?.ifBlank { null } ?: "Me") }
         ctl.onboarded = true
+        ctl.set("D.obState", kotlinx.serialization.json.JsonNull)
         ctl.clearL(); if (!tour) ctl.switchTo(ctl.D("defProf").s("me"))
         ctl.toast(if (tour) "Tour finished" else "Welcome home" + ((o["name"] as? String)?.takeIf { it.isNotBlank() }?.let { ", $it" } ?: "") + ". Press Up for the top bar.")
         if (o["phone"] == "now") ctl.later(600) { ctl.clearL(); ctl.go("phone") }
@@ -119,7 +130,7 @@ fun Setup(l: Layer) {
             para = when {
                 isHome -> "Done: FluidTV is your home app. Pressing Home on your remote opens it."
                 a11y && o["home"] != "adb" -> "Done: FluidTV catches the Home button through Accessibility."
-                o["homeTried"] == true -> "Google TV kept Home for its own launcher, as it does for every other home screen. Pick how FluidTV takes the Home button instead."
+                o["homeTried"] == "1" -> "Google TV kept Home for its own launcher, as it does for every other home screen. Pick how FluidTV takes the Home button instead."
                 else -> "FluidTV asks Android first. Google TV usually says no to other home screens, so pick a way for FluidTV to take the Home button if it does."
             }
             body = {
@@ -129,7 +140,7 @@ fun Setup(l: Layer) {
             }
             if (!isHome && !(a11y && o["home"] != "adb")) {
                 prim = "Set it up now" to {
-                    o["homeTried"] = true
+                    o["homeTried"] = "1"
                     ctl.askHomeRole { ok ->
                         when {
                             ok -> { ctl.toast("FluidTV is now your home app"); re("obnext") }
@@ -335,7 +346,7 @@ private fun ObChoice(o: Map<String, Any?>, key: String, opts: List<Triple<String
 private fun Field(text: String, empty: Boolean, key: String, onClick: () -> Unit) {
     val look = LocalLook.current
     var f by remember { mutableStateOf(false) }
-    Box(Modifier.width(520.u).height(64.u).tv(key, onClick, def = true, onFocus = { f = it }).clip(RoundedCornerShape(16.u))
+    Box(Modifier.width(520.u).height(64.u).tv(key, onClick, def = empty, onFocus = { f = it }).clip(RoundedCornerShape(16.u))
         .background(look.card).border(2.u, if (f) look.ring else look.card2, RoundedCornerShape(16.u)).padding(horizontal = 20.u), contentAlignment = Alignment.CenterStart) {
         T(text, 22, 600, if (empty) look.tmut else look.tfg)
     }
