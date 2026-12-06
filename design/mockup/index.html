@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FluidTV Launcher mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tv.css">
+<style>
+/* VOICE: a shipped living-room product, calm, quick, zero ads
+   IDEA: the whole launcher on one TV; every screen reachable by remote, the page is just the TV stand
+   PICTURE: the 1280x720 TV, scaled to fit, first thing under the title
+   COLOUR and TYPE: the TV owns colour (theme and accent are its settings); page stays neutral ink and paper; Plus Jakarta Sans
+   LAYOUT: title, screen jump bar, TV, remote legend, quick look controls, then the feature menu */
+:root{color-scheme:light dark;--bg:light-dark(#eef0f4,#05060a);--ink:light-dark(#11141b,#e9ecf3);--mut:light-dark(#555c6b,#9aa2b4);--line:light-dark(#d3d8e1,#222836)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1340px;margin:auto}
+h1{font-size:clamp(28px,4vw,42px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
+h2.s{font-size:clamp(24px,3vw,32px);line-height:1.1;margin:0 0 6px}
+.sub{color:var(--mut);margin:0 0 16px;max-width:76ch}
+.jump{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+.more summary{width:fit-content;cursor:pointer;min-height:44px;display:flex;align-items:center;padding:0 15px;border-radius:12px;border:1px dashed var(--line);font-weight:600;font-size:15px;list-style:none}.more[open] summary{border-style:solid}
+.decoybar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:12px 16px;border-radius:12px;background:#ffd16633;border:1px solid #ffd16688;margin-bottom:12px}.decoybar[hidden]{display:none}.decoybar button{min-height:44px;padding:0 16px;border-radius:10px;border:0;background:var(--ink);color:var(--bg);font:700 15px "Plus Jakarta Sans",sans-serif;cursor:pointer}
+details.sec>summary{cursor:pointer;font-size:clamp(20px,2.4vw,26px);font-weight:800;padding:14px 0;border-top:1px solid var(--line);list-style:none}details.sec>summary::after{content:" +";color:var(--mut)}details.sec[open]>summary::after{content:" −"}
+.jump button,.seg button{flex:none;min-height:44px;padding:0 15px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 15px "Plus Jakarta Sans",sans-serif;cursor:pointer;white-space:nowrap}
+.jump button:hover{background:var(--line)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.seg button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.sw2{width:36px;height:36px;border-radius:50%;border:3px solid transparent;cursor:pointer;padding:0;min-height:0!important}.sw2.on{border-color:var(--ink)}
+button:focus-visible{outline:3px solid #5ef1ff;outline-offset:2px}
+.frame{background:#000;border-radius:18px;padding:10px;box-shadow:0 30px 60px -30px #0008}
+.vp{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:10px;outline:none}
+.vp:focus-visible{box-shadow:0 0 0 3px #5ef1ff}
+.legend{display:flex;flex-wrap:wrap;gap:10px 22px;margin:14px 0 4px;color:var(--mut);font-size:15px}
+kbd{font:700 13px "Plus Jakarta Sans",sans-serif;border:1px solid currentColor;border-radius:6px;padding:1px 7px;margin-right:6px;color:var(--ink)}
+.quick{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.lab{font-size:14px;color:var(--mut);margin-right:4px}
+.pad{display:none;gap:8px;margin-top:12px;flex-wrap:wrap}
+.pad button{min-width:56px;min-height:48px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 16px "Plus Jakarta Sans",sans-serif}
+@media (hover:none){.pad{display:flex}}
+.ideas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:18px 34px;margin-top:18px}
+.ideas h3{font-size:18px;margin:0 0 6px;padding-top:12px;border-top:2px solid var(--ink)}
+.ideas ul{margin:0;padding-left:18px}.ideas li{margin-bottom:6px}
+.inm{font-size:12px;font-weight:700;padding:1px 7px;border-radius:99px;border:1px solid var(--mut);color:var(--mut);margin-left:4px;vertical-align:1px;white-space:nowrap}
+.limits{margin-top:28px;padding:18px 20px;border-radius:14px;border:1px solid var(--line)}
+.limits h3{margin:0 0 8px;font-size:18px}.limits ul{margin:0;padding-left:18px}.limits li{margin-bottom:6px}
+.brand{display:flex;gap:16px;align-items:center;margin-bottom:6px}.brand img{flex:none;filter:drop-shadow(0 8px 18px #3a2bff55)}.brand h1{margin:0}
+</style></head><body>
+<div class="band">
+<div class="brand"><img src="logo.svg" width="64" height="64" alt="FluidTV logo"><h1>FluidTV Launcher, the full mockup</h1></div>
+<p class="sub">Every screen of the launcher on one TV. Click the screen, then drive it with your keyboard like a remote, or jump straight to a screen with the buttons. Changes you make in Settings show up live. All content is sample data.</p>
+<div class="jump" aria-label="Jump to a screen">
+<button data-jump="home">Home</button><button data-jump="settings">Settings</button><button data-jump="presets">Presets</button><button data-jump="apps">All apps</button><button data-jump="cats">Categories</button><button data-jump="notif">Notifications</button><button data-jump="qp">Quick panel</button><button data-jump="lock">Lock screen</button><button data-jump="who">Profiles</button><button data-jump="network">Network</button><button data-jump="weather">Weather</button><button data-jump="browser">Browser</button><button data-jump="peek">Just the wallpaper</button>
+<details class="more"><summary>More screens</summary><div class="jump" style="margin-top:8px"><button data-jump="effects">Effects</button><button data-jump="bg">Background</button><button data-jump="pop">Pop-up</button><button data-jump="phone">Phone</button><button data-jump="shared">Shared files</button><button data-jump="monitor">System monitor</button><button data-jump="privacy">Privacy</button><button data-jump="decoy">Decoy home</button><button data-jump="saver">Screensaver</button><button data-jump="setup">First-run setup</button><button data-jump="widgets">Widgets</button><button data-jump="about">About &amp; updates</button><button data-jump="boot">Power on</button></div></details>
+</div>
+<div id="decoyBar" class="decoybar" hidden>Mockup note: this is the decoy home. On the TV you leave it from Settings › Switch profile and your real PIN, which looks like an ordinary profile switch to anyone watching. <button data-exitdecoy>Back to my home screen</button></div>
+<div class="frame"><div class="vp" id="vp" tabindex="0" aria-label="FluidTV Launcher, use arrow keys"><div class="tv" id="tv">
+<div class="wall" id="wall"></div><div id="stage"></div><div id="layers"></div><div class="toast" id="toast"></div>
+</div></div></div>
+<div class="legend"><span><kbd>← ↑ → ↓</kbd>D-pad</span><span><kbd>Enter</kbd>OK</span><span><kbd>Esc</kbd>Back</span><span><kbd>M</kbd>Menu (long-press OK)</span><span><kbd>S</kbd>Settings</span><span><kbd>Q</kbd>Quick panel</span><span><kbd>N</kbd>Notifications</span><span><kbd>H</kbd>Home</span><span><kbd>←</kbd> past the first tile: just the wallpaper</span><span><kbd>↑</kbd> from the top row: clock, weather, notifications, network</span><span>Right-click a tile for its menu</span></div>
+<div class="pad"><button data-k="ArrowLeft">←</button><button data-k="ArrowUp">↑</button><button data-k="ArrowDown">↓</button><button data-k="ArrowRight">→</button><button data-k="Enter">OK</button><button data-k="Escape">Back</button><button data-k="m">Menu</button><button data-k="s">Settings</button><button data-k="q">Quick</button></div>
+<div class="quick">
+<div class="seg"><span class="lab" style="align-self:center">Mode</span><button data-set="mode=Fluid">Fluid</button><button data-set="mode=X">X</button><button data-set="mode=P">P</button><button data-set="mode=S">S</button></div>
+<div class="seg"><span class="lab" style="align-self:center">Theme</span><button data-set="theme=Dark">Dark</button><button data-set="theme=Light">Light</button><button data-set="theme=Auto">Auto</button></div>
+<div class="seg"><span class="lab" style="align-self:center">Preset</span><button data-pre="Shelf">Shelf</button><button data-pre="Cards">Cards</button><button data-pre="Channels">Channels</button><button data-pre="Bubbles">Bubbles</button><button data-pre="Glass">Glass</button><button data-pre="Neon">Neon</button><button data-pre="Retro">Retro</button><button data-pre="Mirror">Mirror</button><button data-pre="Console">Console</button></div>
+<div class="seg"><span class="lab" style="align-self:center">Accent</span><button class="sw2" data-set="acc=0" style="background:#5ef1ff" aria-label="Glacier"></button><button class="sw2" data-set="acc=1" style="background:#ff7a45" aria-label="Ember"></button><button class="sw2" data-set="acc=2" style="background:#a98bff" aria-label="Violet"></button><button class="sw2" data-set="acc=3" style="background:#b6f25a" aria-label="Lime"></button><button class="sw2" data-set="acc=4" style="background:#ff6b9d" aria-label="Rose"></button><button class="sw2" data-set="acc=5" style="background:#ffd166" aria-label="Gold"></button></div>
+</div>
+</div>
+<div class="band" style="padding-top:0">
+<details class="sec"><summary>How the design decisions were made</summary>
+<p class="sub">Each choice below comes from a well-known UI/UX book or guideline, applied to a TV you use from the couch with a remote.</p>
+<div class="ideas">
+<div><h3>Show what is happening</h3><ul>
+<li><b>Feedback after every action</b>, from Don Norman's <i>The Design of Everyday Things</i>: tiles lift, settings change live behind the panel, toasts confirm what happened.</li>
+<li><b>Visibility of system status</b>, from Jakob Nielsen's usability heuristics: backup, Tor/VPN, notifications and PC status live in the widgets, not hidden in menus.</li>
+<li><b>Signifiers</b> (Norman): the hint bar says what OK, Menu and Back do on every screen, and the ‹ › arrows appear on a setting only when it is selected.</li></ul></div>
+<div><h3>Don't make people think</h3><ul>
+<li><b>Presets first</b>, from Steve Krug's <i>Don't Make Me Think</i> and Alan Cooper's <i>About Face</i> (most people are "perpetual intermediates"): pick a look in one click, then fine-tune.</li>
+<li><b>Hick's law</b> (Jon Yablonski, <i>Laws of UX</i>): settings are grouped into five areas, rare options sit behind "Show advanced options", and search finds any setting by name.</li>
+<li><b>Jakob's law</b>: rows, a top area and a long-press menu work the way people already expect from TV home screens.</li></ul></div>
+<div><h3>Forgive mistakes</h3><ul>
+<li><b>Undo instead of "Are you sure?"</b> (Norman, Nielsen): removing a row, hiding an app or clearing notifications can be undone by pressing Back within 5 seconds.</li>
+<li><b>Back always works</b> (Nielsen, user control and freedom) and never leaves you stranded, except on the lock screen by design.</li>
+<li><b>Focus memory</b>: moving up or down returns to the tile you last used in that row, so you never lose your place.</li></ul></div>
+<div><h3>Built for ten feet away</h3><ul>
+<li><b>Android TV design guidelines</b>: 5% safe margins for overscan, body text no smaller than 14 to 16 px at 720p, one clear focus at a time.</li>
+<li><b>Visual hierarchy</b>, from Adam Wathan and Steve Schoger's <i>Refactoring UI</i>: one big title, four text sizes, a fixed spacing scale, contrast instead of extra borders.</li>
+<li><b>Doherty threshold</b> (<i>Laws of UX</i>): every response lands within 400 ms; Lite mode keeps that true on 1 GB boxes.</li></ul></div>
+</div></details>
+<details class="sec"><summary>Everything in it, and what else could go in</summary>
+<p class="sub">Items marked "in mockup" work on the TV above. The rest are ideas for later.</p>
+<div class="ideas">
+<div><h3>Presets and look</h3><ul>
+<li>14 presets: Shelf (inspired by Apple TV), Cards (Google TV), Channels (Roku), Flat (Xbox), Orbit (PlayStation), Console (Switch), Bubbles, Glass, Neon, Minimal, Retro, Paper, Duotone, Mirror. Presets also set widgets <span class="inm">in mockup</span></li>
+<li>Save your current look as your own preset <span class="inm">in mockup</span></li>
+<li>Four layout modes (Fluid, X, P, S), dark, light or auto theme, six accents or "match the app" <span class="inm">in mockup</span></li>
+<li>Share presets as a file or from the dashboard</li></ul></div>
+<div><h3>Tiles and effects</h3><ul>
+<li>Wide, square or poster tiles, four sizes <span class="inm">in mockup</span></li>
+<li>Corners: rounded (0 to 90 px), squircle, pill, circle, cut, leaf, sharp <span class="inm">in mockup</span></li>
+<li>Shadow: none, soft, hard, long, float, glow. Border: thin, thick, accent, double <span class="inm">in mockup</span></li>
+<li>Progress bars: where they show, style (line, thick, pill, glow, segments), position, thickness, colour, track and percentage <span class="inm">in mockup</span></li>
+<li>Finish: gloss, sheen, matte. Colour wash, film grain, reflection with adjustable strength, inner shadow, saturation, brightness <span class="inm">in mockup</span></li>
+<li>Icon styles: original, tinted, mono, glass, outline, pastel <span class="inm">in mockup</span></li>
+<li>Per app: colour, symbol, artwork pattern, your own image, name <span class="inm">in mockup</span></li>
+<li>Focus effects: lift, glow, outline, shine, tilt, pop, breathe, underline, spotlight <span class="inm">in mockup</span></li>
+<li>Blend modes, custom gradient editor, animated icons</li></ul></div>
+<div><h3>Backgrounds</h3><ul>
+<li>Ambient, solid, 7 gradients, animated mesh, 5 patterns, starfield, photo, your own image <span class="inm">in mockup</span></li>
+<li>Blur, dim, saturation, vignette, accent tint, grain, gentle motion <span class="inm">in mockup</span></li>
+<li>Slideshow from Shared or your server, time-of-day wallpapers, video wallpapers</li></ul></div>
+<div><h3>Home and organizing</h3><ul>
+<li>Pin apps to a Pinned row at the top <span class="inm">in mockup</span></li>
+<li>Add, rename, reorder, hide and remove categories, also from the home screen <span class="inm">in mockup</span></li>
+<li>Smart categories, and photos placed anywhere in any category <span class="inm">in mockup</span></li>
+<li>Move mode, undo, focus memory per row <span class="inm">in mockup</span></li>
+<li>Widgets on the top bar or in a home row: notifications, weather, network, now playing, calendar, system, gaming PC, backup, photo frame, Tor/VPN <span class="inm">in mockup</span></li><li>"Just the wallpaper": press Left past the first tile <span class="inm">in mockup</span></li><li>Folders inside rows, per-row tile size</li></ul></div>
+<div><h3>Notifications and phone</h3><ul>
+<li>Notification centre, pop-ups while watching, do not disturb <span class="inm">in mockup</span></li>
+<li>Pair a phone with a code: remote, keyboard, notification mirror, send photos and links, clipboard, wake TV, find my remote <span class="inm">in mockup</span></li>
+<li>Reply to messages from the TV with the phone keyboard</li></ul></div>
+<div><h3>Privacy and security (all optional)</h3><ul>
+<li>Profiles with their own settings, a picker at start (can be turned off), a default profile, guest that sees all apps except the ones you hide, PIN lock <span class="inm">in mockup</span></li>
+<li>Decoy home (off by default) with its own apps, wallpaper and look, its own PIN or "always start here", settings that show only Switch profile <span class="inm">in mockup</span></li>
+<li>Secure connection on/off, through Tor or your own VPN (app, WireGuard file or manual), kill switch, private or ad-blocking DNS <span class="inm">in mockup</span></li>
+<li>Private browsing, clear data on exit, tracker blocking, block screenshots, hide from recents, hide notification text, random device name, ask before apps connect, erase after 10 wrong PINs <span class="inm">in mockup</span></li>
+<li>Privacy report of who your TV talked to <span class="inm">in mockup</span></li>
+<li>App data encrypted at rest (SQLCipher, Android Keystore, optional PIN key); post-quantum end-to-end encrypted backups and sync <span class="inm">in mockup</span></li></ul></div>
+<div><h3>System</h3><ul>
+<li>System monitor, keep apps running, free up memory, Lite mode <span class="inm">in mockup</span></li>
+<li>Auto-start any app from a full-screen list, screensaver, guided first-run setup, quick panel, network screen with live traffic, data per app and devices on your network, About &amp; signed updates <span class="inm">in mockup</span></li>
+<li>Shared files with your PC, Steam Link, RetroArch, web apps <span class="inm">in mockup</span></li></ul></div>
+</div>
+</details><details class="sec"><summary>Where Android TV sets limits</summary><div class="limits"><ul>
+<li><b>Secure connection.</b> Android runs one VPN at a time, so FluidTV has one switch: on sends everything through Tor (via Orbot) or your own VPN (an installed app, a WireGuard file, or typed in by hand). Android asks for permission the first time.</li>
+<li><b>Phone notifications.</b> iPhones don't let other apps read notifications, so mirroring needs an Android phone with a small FluidTV phone app. Remote, keyboard and sending work on any phone in the browser.</li>
+<li><b>Stopping other apps.</b> A launcher can only clear cached apps; force-stopping needs the one-time ADB setup. Android can still close "kept running" apps when memory runs out.</li>
+<li><b>Lock and decoy.</b> They cover FluidTV and what it opens. Someone who knows Android could still reach system settings unless the ADB setup also hides the stock launcher.</li>
+<li><b>Effects on cheap boxes.</b> Blur, glass, grain, reflections and animated backgrounds cost GPU time; Lite mode turns them off on 1 GB devices.</li>
+<li><b>Encryption.</b> Post-quantum hybrid (ML-KEM-768 with X25519, then AES-256-GCM) is today's best practice, but no encryption can honestly be promised to beat every future attack.</li>
+<li><b>Network monitor.</b> Without root, a launcher sees total traffic and per-app totals (with Usage access). Blocking single apps or listing every live connection would need the VPN slot for itself, so it is left out rather than fighting your VPN.</li>
+<li><b>Home button.</b> Google TV updates have broken the accessibility method before, so the ADB method is the dependable one.</li>
+</ul></div></details>
+</div>
+<input type="file" id="imgIn" accept="image/*" hidden>
+<script src="app.js"></script>
+</body></html>

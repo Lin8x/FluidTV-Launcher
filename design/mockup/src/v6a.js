@@ -1,0 +1,21 @@
+const svg=(g,c='gl')=>`<svg class="${c}" viewBox="0 0 120 120" aria-hidden="true">${G[g]||''}</svg>`;
+Object.assign(G,{
+hp:P+'"M20 74V60a40 40 0 0 1 80 0v14" fill="none" stroke="currentColor" stroke-width="10"/><rect x="14" y="66" width="22" height="38" rx="9" fill="currentColor"/><rect x="84" y="66" width="22" height="38" rx="9" fill="currentColor"/>',
+rec:'<circle cx="60" cy="60" r="46" fill="none" stroke="currentColor" stroke-width="10"/><circle cx="60" cy="60" r="24" fill="currentColor"/>',
+remote:'<rect x="40" y="10" width="40" height="100" rx="18" fill="currentColor"/><circle cx="60" cy="38" r="10" fill="#0005"/>',
+kbd:'<rect x="8" y="32" width="104" height="56" rx="10" fill="currentColor"/><rect x="30" y="70" width="60" height="8" rx="3" fill="#0005"/>',
+bt:P+'"M36 38l48 44-24 22V16l24 22-48 44" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>',
+trash:P+'"M22 32h76M48 32V20h24v12M30 32l6 72h48l6-72" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>',
+folder:P+'"M12 30a8 8 0 0 1 8-8h28l10 12h42a8 8 0 0 1 8 8v52a8 8 0 0 1-8 8H20a8 8 0 0 1-8-8z" fill="currentColor"/>',
+android:P+'"M22 86a38 38 0 0 1 76 0z" fill="currentColor"/>'+P+'"M34 34l10 16M86 34l-10 16" stroke="currentColor" stroke-width="8" stroke-linecap="round"/><circle cx="46" cy="72" r="5" fill="#0005"/><circle cx="74" cy="72" r="5" fill="#0005"/>',
+key:'<circle cx="38" cy="60" r="22" fill="none" stroke="currentColor" stroke-width="11"/>'+P+'"M60 60h46M92 60v18M78 60v12" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round"/>',
+search:'<circle cx="52" cy="52" r="30" fill="none" stroke="currentColor" stroke-width="12"/>'+P+'"M75 75l24 24" stroke="currentColor" stroke-width="13" stroke-linecap="round"/>',
+undo:P+'"M30 34v26h26" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>'+P+'"M32 58a34 34 0 1 1 8 34" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round"/>',
+user:'<circle cx="60" cy="40" r="24" fill="currentColor"/>'+P+'"M14 112c4-28 22-42 46-42s42 14 46 42z" fill="currentColor"/>',
+updown:P+'"M38 100V24M38 24L18 46M38 24l20 22M82 20v76M82 96l-20-22M82 96l20-22" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>',
+info:'<circle cx="60" cy="60" r="50" fill="currentColor"/><rect x="53" y="52" width="14" height="40" rx="7" fill="#0005"/><circle cx="60" cy="34" r="8" fill="#0005"/>',
+sun:'<circle cx="60" cy="60" r="22" fill="currentColor"/>'+P+'"M60 8v16M60 96v16M8 60h16M96 60h16M23 23l11 11M86 86l11 11M23 97l11-11M86 34l11-11" stroke="currentColor" stroke-width="9" stroke-linecap="round"/>',
+album:'<rect x="20" y="10" width="80" height="80" rx="12" fill="currentColor" opacity=".55"/><rect x="10" y="26" width="84" height="84" rx="12" fill="currentColor"/><circle cx="36" cy="52" r="9" fill="#0003"/>'+P+'"M14 104l26-28 20 18 14-12 20 18z" fill="#0003"/>'});
+const LOGO=(id='lg',s=120)=>`<svg viewBox="0 0 120 120" width="${s}" height="${s}" aria-label="FluidTV logo"><defs><linearGradient id="${id}a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a2bff"/><stop offset=".55" stop-color="#6a3cf5"/><stop offset="1" stop-color="#14c8f0"/></linearGradient><linearGradient id="${id}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="${id}c" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#d9f6ff"/></linearGradient><clipPath id="${id}d"><rect x="25" y="31" width="70" height="48" rx="11"/></clipPath></defs>
+<path d="M60 2C18 2 2 18 2 60s16 58 58 58 58-16 58-58S102 2 60 2z" fill="url(#${id}a)"/><path d="M60 2C18 2 2 18 2 60c0 6 .4 11 1 16C10 40 30 26 60 26s50 14 57 50c.6-5 1-10 1-16C118 18 102 2 60 2z" fill="url(#${id}b)" opacity=".5"/>
+<rect x="22" y="28" width="76" height="54" rx="14" fill="none" stroke="#fff" stroke-width="6"/><g clip-path="url(#${id}d)"><path d="M20 62c10-8 20-8 30 0s20 8 30 0 20-8 30 0v30H20z" fill="url(#${id}c)"/><path d="M20 68c10-6 20-6 30 0s20 6 30 0 20-6 30 0v30H20z" fill="#fff" opacity=".55"/></g><rect x="46" y="90" width="28" height="6" rx="3" fill="#fff" opacity=".9"/></svg>`;
