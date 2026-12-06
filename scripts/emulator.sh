@@ -135,7 +135,10 @@ if (( fresh )); then run a shell pm clear "$pkg" >/dev/null; ok "FluidTV's data 
 if (( restricted )); then
   # What Android does to apps installed from a file manager or browser on Android 13 and newer.
   run a shell appops set "$pkg" ACCESS_RESTRICTED_SETTINGS deny
-  ok "Accessibility for FluidTV now shows \"Restricted setting\", like a sideloaded install"
+  run a shell settings put secure enabled_accessibility_services null
+  # An adb install isn't a file install, so tell the debug build to act like one (it then shows the fix).
+  a shell setprop debug.fluidtv.sideloaded 1
+  ok "Accessibility for FluidTV is now blocked like a USB install; undo with: ./scripts/adb-setup.sh -"
 fi
 run a shell am start -n "$pkg/$APP_ID.MainActivity" >/dev/null
 ok "FluidTV is open. Remote keys: arrows, Enter = OK, Esc = Back, Home. Logs: ./scripts/dev.sh android"

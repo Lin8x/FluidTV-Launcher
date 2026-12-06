@@ -56,6 +56,8 @@ object Perms {
      */
     fun sideloaded(ctx: Context): Boolean {
         if (Build.VERSION.SDK_INT < 33) return false
+        // scripts/emulator.sh --restricted: an adb install isn't a file install, so debug builds can be told to act like one.
+        if (io.github.lin8x.fluidtv.BuildConfig.DEBUG && runCatching { Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, "debug.fluidtv.sideloaded") == "1" }.getOrDefault(false)) return true
         val src = runCatching { ctx.packageManager.getInstallSourceInfo(ctx.packageName).packageSource }.getOrDefault(android.content.pm.PackageInstaller.PACKAGE_SOURCE_UNSPECIFIED)
         return src == android.content.pm.PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE || src == android.content.pm.PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE
     }

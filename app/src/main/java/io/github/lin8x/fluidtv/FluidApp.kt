@@ -14,6 +14,11 @@ class FluidApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Debug builds log disk and network work on the main thread, and leaked resources.
+        if (BuildConfig.DEBUG) {
+            android.os.StrictMode.setThreadPolicy(android.os.StrictMode.ThreadPolicy.Builder().detectDiskReads().detectDiskWrites().detectNetwork().detectCustomSlowCalls().penaltyLog().build())
+            android.os.StrictMode.setVmPolicy(android.os.StrictMode.VmPolicy.Builder().detectLeakedClosableObjects().detectLeakedRegistrationObjects().detectActivityLeaks().penaltyLog().build())
+        }
         app = this
         store = Store(this)
         repo = AppRepo(this)
