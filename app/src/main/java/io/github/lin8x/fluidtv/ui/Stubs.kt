@@ -7,7 +7,11 @@ import androidx.compose.runtime.Composable
 @Composable fun OtherScreen(s: String) = Header(s, "Coming in a later phase")
 
 
-fun Ctl.tvCount(): Int = 1
 
 /** Phase 7 features (backups, sync, phone remote, server) register their actions here. */
-object FeatureHooks { var install: (Ctl) -> Unit = {} ; fun install(c: Ctl) = install.invoke(c) }
+object FeatureHooks {
+    fun install(c: Ctl) {
+        c.installBackupActs(); c.installSyncActs()
+        if (c.D("phones").toString().length > 2 && c.D("ph.remote").toString() != "0") io.github.lin8x.fluidtv.feature.Remote.start(c)
+    }
+}

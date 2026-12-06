@@ -68,7 +68,7 @@ fun docs(ctl: Ctl, v: String): Triple<String, String, List<Pair<String, List<Str
         "Updates" to listOf(if (!ctl.D("autoUpd").b()) "Only when you press Check again" else "Once a day · " + ctl.D("updSrc").s() + if (ctl.D("updTor").b()) " · through Tor" else ""),
         "Your FluidTV server" to listOf(ctl.D("server.url").s().ifEmpty { "Not connected" } + " · on your home network · backups, sync, file sharing"),
         "Backup places" to listOf("Only the places you set up, only encrypted files"),
-        "Phone remote" to listOf("A small web page served by this TV on your home network, only while Phone pairing is open"),
+        "Phone remote" to listOf("A small web page served by this TV on your home network, while phones are paired"),
         "Never" to listOf("No analytics, no ad networks, no Google services, no crash reports unless you turn them on, no fonts or images from the web")))
     else -> Triple("Privacy", "In plain words: what FluidTV keeps, and what never leaves your TV.", listOf(
         "What FluidTV never does" to listOf("No ads, no analytics, no tracking, no account", "Never sells or shares anything with anyone", "Never uploads your apps, photos, names or history"),

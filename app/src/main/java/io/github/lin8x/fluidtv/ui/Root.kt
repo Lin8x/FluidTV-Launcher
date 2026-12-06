@@ -113,6 +113,7 @@ fun Base(ctl: Ctl) {
         "monitor" -> MonitorScreen()
         "about" -> AboutScreen()
         "browser" -> BrowserScreen()
+        "phone" -> PhoneScreen()
         else -> OtherScreen(ctl.scr)
     }
 }
