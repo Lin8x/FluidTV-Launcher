@@ -43,6 +43,8 @@ object Remote {
     var running by mutableStateOf(false)
     var code by mutableStateOf("")
     var lastPhone by mutableStateOf<String?>(null)
+    /** Set while "Picture for <name>" is open on the Phone tab: the next photo becomes that picture. */
+    @Volatile var pictureFor: ((String) -> Unit)? = null
     private var server: ServerSocket? = null
     private val pool = Executors.newFixedThreadPool(3)
     private val main = Handler(Looper.getMainLooper())
@@ -106,7 +108,7 @@ object Remote {
         if (tok.isEmpty() || phone == null) { drain(inp, len); json(out, 401, "{\"why\":\"Not paired\"}"); return }
         val allow = { k: String -> ctl.D("ph.$k").b() }
         when (path) {
-            "/api/hello" -> { drain(inp, len); json(out, 200, js(mapOf("tv" to ctl.D("tvName").s("your TV"), "allow" to mapOf("remote" to allow("remote"), "kb" to allow("kb"), "send" to (allow("send") && ctl.D("inbox").b()), "find" to allow("find")))).toString()) }
+            "/api/hello" -> { drain(inp, len); json(out, 200, js(mapOf("tv" to ctl.D("tvName").s("your TV"), "allow" to mapOf("remote" to allow("remote"), "kb" to allow("kb"), "send" to (allow("send") && ctl.D("inbox").b()), "find" to allow("find")), "picture" to (pictureFor != null))).toString()) }
             "/api/key" -> {
                 val k = body(inp, len)?.let { JSON.parseToJsonElement(it).jsonObject["k"].s() } ?: ""
                 if (!allow("remote")) { json(out, 403, "{\"why\":\"Remote is off on the TV\"}"); return }
@@ -131,7 +133,9 @@ object Remote {
                 val base = name.substringBeforeLast('.'); val ext = if (name.contains('.')) "." + name.substringAfterLast('.') else ""
                 while (f.exists()) { f = File(dir, "$base ($i)$ext"); i++ }
                 f.outputStream().use { copy(inp, it, len) }
-                main.post { ctl.toast("${f.name} arrived from ${phone["n"].s()} · Files › ${ctl.D("stDir.phone").s()}") }
+                val pic = pictureFor
+                if (pic != null && f.extension.lowercase() in setOf("jpg", "jpeg", "png", "webp", "heic", "gif")) main.post { pic(f.absolutePath) }
+                else main.post { ctl.toast("${f.name} arrived from ${phone["n"].s()} · Files › ${ctl.D("stDir.phone").s()}") }
                 json(out, 200, "{}")
             }
             "/api/find" -> {

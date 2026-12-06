@@ -200,6 +200,7 @@ object SettingsModel {
                 Tg("D.showPicker", "Show profile picker at start", h = "Turn off to go straight into the default profile. With one profile it always skips the picker."),
                 Cy("D.defProf", "Default profile", c.visibleProfiles().map { it.id }, fmt = { v -> c.profiles.firstOrNull { it.id == v }?.n ?: v }),
                 Ac("Switch profile", "who"),
+                Ac("Pictures, names and colours", "plist", "A photo, a built-in avatar or just the letter, for each profile."),
                 Ac("Rename ${c.P0.n}", "pren", "Shows on your profile and the lock screen."),
                 Ac("Choose apps hidden from guests", "guestpick", "Guests see every app except these."),
                 Ac("Add profile", "padd", "Profiles get their own layout, look, widgets, lock and settings."),

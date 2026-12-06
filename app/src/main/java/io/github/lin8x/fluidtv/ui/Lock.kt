@@ -155,7 +155,9 @@ fun WhoScreen(l: Layer) {
             Row(horizontalArrangement = Arrangement.spacedBy(40.u)) {
                 ps.forEach { p ->
                     var f by remember { mutableStateOf(false) }
-                    Column(Modifier.scale(focusScale(f, 1.12f)).tv("who${p.id}", { ctl.pickProfile(p.id, start = l.d["start"] == true) }, def = p.id == ctl.pid, onFocus = { f = it }),
+                    Column(Modifier.scale(focusScale(f, 1.12f)).tv("who${p.id}", { ctl.pickProfile(p.id, start = l.d["start"] == true) },
+                        onMenu = { if (!p.lock || !ctl.hasPin()) ctl.editProfile(p.id) else ctl.push("lock", "to" to p.id, "cancel" to true, "msg" to "Enter ${ctl.pwName()} to edit ${p.n}", "after" to { ctl.push("who"); ctl.editProfile(p.id) }) },
+                        def = p.id == ctl.pid, onFocus = { f = it }),
                         horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(Modifier.then(if (f) Modifier.border(4.u, look.ring, CircleShape) else Modifier).padding(6.u)) { Avatar(p, 120) }
                         Spacer(Modifier.height(12.u)); T(p.n, 20, 700, Color.White)
@@ -172,6 +174,7 @@ fun WhoScreen(l: Layer) {
                 }
             }
             Spacer(Modifier.height(40.u))
+            T("Press Menu on a profile to change its picture.", 16, 600, Color.White.copy(alpha = .85f))
             T(if (ctl.D("showPicker").b()) "This picker shows at start. Turn it off in Settings › Profiles." else "The picker is off at start; you see it from the profile button.", 15, 500, Color.White.copy(alpha = .7f))
         }
     }

@@ -137,14 +137,6 @@ fun TopWidgets(skip: String? = null) {
 }
 
 @Composable
-fun Avatar(p: io.github.lin8x.fluidtv.data.Profile, size: Int, fontSize: Int = (size * 0.5).toInt()) {
-    Box(Modifier.size(size.u).clip(CircleShape).background(Color(p.c)), contentAlignment = Alignment.Center) {
-        if (p.kind == "guest") Glyph("user", Modifier.size((size * .6).u), Color.White)
-        else T(p.n.take(1).uppercase().ifEmpty { "?" }, fontSize, 800, Color.White)
-    }
-}
-
-@Composable
 fun Spark(values: List<Float>, color: Color, modifier: Modifier, max: Float = (values.maxOrNull() ?: 1f).coerceAtLeast(1f)) =
     Canvas(modifier) {
         if (values.size < 2) return@Canvas

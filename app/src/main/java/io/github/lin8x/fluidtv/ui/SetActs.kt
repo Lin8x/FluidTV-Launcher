@@ -65,6 +65,7 @@ fun Ctl.setAct(a: String) {
         "tour" -> { clearL(); push("setup", "st" to 0, "tour" to true) }
         "boot" -> { clearL(); boot(true) }
         "who" -> { clearL(); push("who") }
+        "plist" -> push("plist")
         "pren" -> push("kb", "t" to "Profile name", "v" to P0.n, "cb" to { v: String -> if (v.isNotBlank()) setProfile(pid) { it.copy(n = v.trim().take(24)) } })
         "guestpick" -> push("apppick", "t" to "Hidden from guests", "sub" to "Guests see every app except the ones you tick", "sel" to D("guestHidden").strs(), "cb" to { v: List<String> -> set("D.guestHidden", v) })
         "padd" -> push("kb", "t" to "Name for the new profile", "v" to "", "cb" to { v: String ->

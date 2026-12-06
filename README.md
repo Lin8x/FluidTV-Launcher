@@ -22,7 +22,7 @@ The clickable mockup in `design/mockup/` is the spec. This app builds what it sh
 
 **People and privacy**
 - Ten-step first-run setup and a replayable welcome tour.
-- Profiles: owner, Kids (Android and web apps only), Guest (everything except apps you hide), and any you add. Who's watching? at start, default profile.
+- Profiles: owner, Kids (Android and web apps only), Guest (everything except apps you hide), and any you add. Profile pictures: a photo from this TV, a USB drive, your phone or Android's file picker, cropped with move and zoom, or one of 8 built-in avatars; stored encrypted on the TV and included in backups. Menu on a profile in Who's watching? edits it. Who's watching? at start, default profile.
 - Lock with a PIN or password (typed twice), lock at start, after sleep or after idle time, optional erase after 10 wrong tries.
 - Decoy home with its own PIN, its own apps and look, "always start in decoy", and a panic shortcut (hold Back 3 seconds).
 - Settings encrypted at rest with an Android Keystore key; PINs stored only as salted PBKDF2 hashes; block screenshots of FluidTV; hide from recents; export your data; erase everything.

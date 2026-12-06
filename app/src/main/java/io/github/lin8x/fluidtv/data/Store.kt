@@ -16,6 +16,8 @@ import java.io.OutputStream
 data class Profile(
     val id: String, val n: String, val c: Long, val kind: String,
     val hidden: Boolean = false, val lock: Boolean = false, val s: JsonObject = EMPTY,
+    /** Picture: "" (letter), "builtin:N", or a sealed file in files/avatars. picSrc and crop let it be re-cropped. */
+    val pic: String = "", val picSrc: String = "", val crop: String = "",
 )
 
 @Serializable

@@ -16,6 +16,7 @@ input{width:100%;font:16px system-ui;padding:12px;border-radius:12px;border:1px 
 </style></head><body>
 <h1>FluidTV</h1><p id="who">Connecting…</p>
 <div class="box" id="pair" style="display:none"><b>Pair this phone</b><input id="pc" inputmode="numeric" placeholder="Pairing code shown on the TV"><button class="small" id="pb">Pair</button></div>
+<div class="box" id="pic" style="display:none"><b>The TV is waiting for a profile picture</b><input id="pf" type="file" accept="image/*" style="display:none"><button class="small" id="pfb">Choose photo</button></div>
 <div class="pad"><span></span><button data-k="up">▲</button><span></span><button data-k="left">◀</button><button class="ok" data-k="ok">OK</button><button data-k="right">▶</button><span></span><button data-k="down">▼</button><span></span></div>
 <div class="row"><button data-k="back">Back</button><button data-k="home">Home</button><button data-k="menu">Menu</button></div>
 <div class="box" id="kb"><b>Type on the TV</b><input id="t" placeholder="Text for the box that is open" autocomplete="off"><button class="small" id="ts">Send text</button></div>
@@ -31,12 +32,15 @@ async function pairWith(code){const name=(navigator.userAgent.match(/\(([^;)]+)/
 document.getElementById('pb').onclick=async()=>{try{await pairWith(document.getElementById('pc').value.trim());document.getElementById('pair').style.display='none';start()}catch(e){say('Pairing failed: '+e.message)}};
 async function start(){
  if(q.get('code')){try{const name=(navigator.userAgent.match(/\(([^;)]+)/)||[])[1]||'Phone';const j=await api('/api/pair?code='+q.get('code')+'&name='+encodeURIComponent(name));tok=j.token;localStorage.setItem('ftv',tok);history.replaceState(null,'','/')}catch(e){document.getElementById('who').textContent='Pairing failed: '+e.message+'. Show the code on the TV again.';return}}
- try{const j=await api('/api/hello');document.getElementById('who').textContent='Connected to '+j.tv;for(const k of ['kb','send','find'])if(!j.allow[k])document.getElementById(k).style.display='none';if(!j.allow.remote)document.querySelector('.pad').style.display='none'}
+ try{const j=await api('/api/hello');document.getElementById('who').textContent='Connected to '+j.tv;for(const k of ['kb','send','find'])if(!j.allow[k])document.getElementById(k).style.display='none';if(!j.allow.remote)document.querySelector('.pad').style.display='none';if(j.picture)document.getElementById('pic').style.display='block'}
  catch(e){document.getElementById('who').textContent='Not paired yet. Type the code shown on the TV (Settings › Notifications and phone › Phone).';document.getElementById('pair').style.display='block'}}
 document.querySelectorAll('[data-k]').forEach(b=>b.addEventListener('click',()=>api('/api/key',JSON.stringify({k:b.dataset.k})).then(j=>{if(j.note)say(j.note)}).catch(e=>say(e.message))));
 document.getElementById('ts').onclick=()=>{const t=document.getElementById('t');api('/api/text',JSON.stringify({t:t.value})).then(j=>{t.value='';say(j.note||'Sent')}).catch(e=>say(e.message))};
 document.getElementById('us').onclick=()=>{const u=document.getElementById('u');api('/api/link',JSON.stringify({url:u.value})).then(()=>{u.value='';say('Opened on the TV')}).catch(e=>say(e.message))};
 document.getElementById('fs').onclick=async()=>{const fs=document.getElementById('f').files;for(const f of fs){say('Sending '+f.name+'…');try{await api('/api/upload',f,{'X-Name':encodeURIComponent(f.name)})}catch(e){say(e.message);return}}say('Sent '+fs.length+' file(s) to the TV')};
+document.getElementById('pfb').onclick=()=>document.getElementById('pf').click();
+document.getElementById('pf').onchange=async()=>{const f=document.getElementById('pf').files[0];if(!f)return;say('Sending…');try{await api('/api/upload',f,{'X-Name':encodeURIComponent(f.name)});say('Sent. Crop it on the TV.')}catch(e){say(e.message)}};
+setInterval(()=>{if(tok)api('/api/hello').then(j=>{document.getElementById('pic').style.display=j.picture?'block':'none'}).catch(()=>{})},3000);
 document.getElementById('fr').onclick=()=>api('/api/find','').then(()=>say('Playing a sound on the TV')).catch(e=>say(e.message));
 start();
 </script></body></html>

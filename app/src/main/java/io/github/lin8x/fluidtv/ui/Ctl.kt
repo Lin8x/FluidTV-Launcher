@@ -124,6 +124,7 @@ class Ctl(val ctx: Context, val repo: AppRepo, private val store: Store) {
     /** Text typed on a hardware keyboard or the phone goes to whatever keyboard layer is open. */
     var kbInput: ((String) -> Unit)? = null
     var askRuntime: (Array<String>, () -> Unit) -> Unit = { _, f -> f() }
+    var askImage: ((android.net.Uri?) -> Unit) -> Unit = { it(null) }
     var askProjection: ((Int, android.content.Intent?) -> Unit) -> Unit = {}
     var permReturn: (() -> Unit)? = null
     var recOn by mutableStateOf(false)

@@ -20,6 +20,7 @@ class MainActivity : ComponentActivity() {
     private var panicFired = false
     private var menuDownAt = 0L
     private var pendingRt: (() -> Unit)? = null
+    private var pendingImg: ((android.net.Uri?) -> Unit)? = null
     private var pendingProj: ((Int, Intent?) -> Unit)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -35,6 +36,13 @@ class MainActivity : ComponentActivity() {
         })
         val rt = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { pendingRt?.invoke(); pendingRt = null }
         ctl.askRuntime = { perms, after -> pendingRt = after; rt.launch(perms) }
+        // Android's Photo Picker where the TV has it, otherwise the document picker (ACTION_OPEN_DOCUMENT, image/*).
+        val pick = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri -> pendingImg?.invoke(uri); pendingImg = null }
+        ctl.askImage = { cb ->
+            pendingImg = cb
+            runCatching { pick.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                .onFailure { pendingImg = null; cb(null); ctl.toast("This TV has no file picker. Use Pictures on this TV, your phone or a USB drive.") }
+        }
         val proj = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r -> pendingProj?.invoke(r.resultCode, r.data); pendingProj = null }
         ctl.askProjection = { cb ->
             pendingProj = cb

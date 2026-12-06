@@ -55,7 +55,8 @@ object Backup {
             .associate { it.name to Base64.encodeToString(it.readBytes(), Base64.NO_WRAP) }
         val payload = js(mapOf(
             "state" to JSON.encodeToJsonElement(AppState.serializer(), AppState(ctl.profiles.toList(), ctl.d, ctl.onboarded)),
-            "images" to images, "made" to System.currentTimeMillis(), "tv" to ctl.D("tvName").s(Build.MODEL),
+            "images" to images, "avatars" to io.github.lin8x.fluidtv.ui.allPicBytes(ctl).mapValues { Base64.encodeToString(it.value, Base64.NO_WRAP) },
+            "made" to System.currentTimeMillis(), "tv" to ctl.D("tvName").s(Build.MODEL),
         )).toString().encodeToByteArray()
         val level = when (ctl.D("bkComp").s()) { "Fast" -> 3; "Balanced" -> 9; else -> 19 }
         val mode = Keys.mode(ctl)
@@ -92,6 +93,7 @@ object Backup {
         val st = JSON.decodeFromJsonElement(AppState.serializer(), payload["state"]!!)
         val dir = File(ctl.ctx.filesDir, "images").apply { mkdirs() }
         payload["images"]?.jsonObject?.forEach { (n, v) -> runCatching { File(dir, n).writeBytes(Base64.decode(v.jsonPrimitive.content, Base64.NO_WRAP)) } }
+        payload["avatars"]?.jsonObject?.forEach { (n, v) -> runCatching { io.github.lin8x.fluidtv.ui.putPicBytes(ctl, n, Base64.decode(v.jsonPrimitive.content, Base64.NO_WRAP)) } }
         Keys.set(ctl.ctx, key)
         // This TV keeps its own network, storage and Home button setup.
         var d = st.d
