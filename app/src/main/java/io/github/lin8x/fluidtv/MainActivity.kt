@@ -36,12 +36,23 @@ class MainActivity : ComponentActivity() {
         })
         val rt = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { pendingRt?.invoke(); pendingRt = null }
         ctl.askRuntime = { perms, after -> pendingRt = after; rt.launch(perms) }
-        // Android's Photo Picker where the TV has it, otherwise the document picker (ACTION_OPEN_DOCUMENT, image/*).
-        val pick = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri -> pendingImg?.invoke(uri); pendingImg = null }
+        // Android's file manager (ACTION_OPEN_DOCUMENT, images only) where the TV really has one. Android TV
+        // answers that intent with a stub that only says "You don't have an app that can do this", so skip the
+        // stub and use ACTION_GET_CONTENT instead: that reaches any installed file manager or the photo picker.
+        val pick = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri -> pendingImg?.invoke(uri); pendingImg = null }
+        val pickAny = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri -> pendingImg?.invoke(uri); pendingImg = null }
+        fun handled(action: String) = packageManager.queryIntentActivities(
+            android.content.Intent(action).addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("image/*"), 0
+        ).any { it.activityInfo.packageName != "com.android.tv.frameworkpackagestubs" }
         ctl.askImage = { cb ->
             pendingImg = cb
-            runCatching { pick.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-                .onFailure { pendingImg = null; cb(null); ctl.toast("This TV has no file picker. Use Pictures on this TV, your phone or a USB drive.") }
+            runCatching {
+                when {
+                    handled(android.content.Intent.ACTION_OPEN_DOCUMENT) -> pick.launch(arrayOf("image/*"))
+                    handled(android.content.Intent.ACTION_GET_CONTENT) -> pickAny.launch("image/*")
+                    else -> error("none")
+                }
+            }.onFailure { pendingImg = null; cb(null); ctl.toast("This TV has no file manager yet. Install one (Material Files on F-Droid works), or use your phone or a USB drive.") }
         }
         val proj = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r -> pendingProj?.invoke(r.resultCode, r.data); pendingProj = null }
         ctl.askProjection = { cb ->
