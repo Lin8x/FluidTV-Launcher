@@ -1,13 +1,103 @@
 package io.github.lin8x.fluidtv
 
+import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.KeyEvent
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
-import androidx.tv.material3.Text
+import androidx.lifecycle.lifecycleScope
+import io.github.lin8x.fluidtv.data.b
+import io.github.lin8x.fluidtv.ui.FluidRoot
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private val app get() = application as FluidApp
+    private val ctl get() = app.ctl
+    private var backDownAt = 0L
+    private var panicFired = false
+    private var menuDownAt = 0L
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { Text("FluidTV") }
+        ctl.activity = this
+        if (!ctl.ready) lifecycleScope.launch {
+            ctl.start(app.store.load())
+            app.live.start()
+            ctl.boot(firstStart = savedInstanceState == null)
+        }
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() { ctl.back() }
+        })
+        setContent { FluidRoot(ctl) }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        ctl.activity = this
+        applyWindowFlags()
+        ctl.onResume()
+    }
+
+    override fun onPause() { super.onPause(); ctl.onPause() }
+
+    /** Pressing Home while FluidTV is already in front goes back to the home screen, like any launcher. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) ctl.homePressed()
+        ctl.handleIntent(intent)
+    }
+
+    fun applyWindowFlags() {
+        // Privacy › Block screenshots and casting of FluidTV
+        if (ctl.ready && ctl.bool("noShots")) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (android.os.Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!(ctl.ready && ctl.bool("blurRecents")))
+    }
+
+    override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        if (!ctl.ready) return true
+        ctl.userActive()
+        when (e.keyCode) {
+            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> {
+                // Hold Back 3 s: panic shortcut to the decoy home (if turned on). Short press: normal Back.
+                if (e.action == KeyEvent.ACTION_DOWN) {
+                    if (e.repeatCount == 0) { backDownAt = SystemClock.uptimeMillis(); panicFired = false }
+                    else if (!panicFired && SystemClock.uptimeMillis() - backDownAt > 3000 && ctl.D("panic").b()) { panicFired = true; ctl.panic() }
+                    ctl.backHeld = e.repeatCount > 0
+                    return true
+                }
+                if (e.action == KeyEvent.ACTION_UP) {
+                    ctl.backHeld = false
+                    if (!panicFired) ctl.back()
+                    return true
+                }
+            }
+            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_BUTTON_Y -> {
+                if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) menuDownAt = SystemClock.uptimeMillis()
+                if (e.action == KeyEvent.ACTION_UP) ctl.menu()
+                return true
+            }
+            KeyEvent.KEYCODE_HOME -> { if (e.action == KeyEvent.ACTION_UP) ctl.homePressed(); return true }
+            KeyEvent.KEYCODE_SETTINGS -> { if (e.action == KeyEvent.ACTION_UP) ctl.openSet(); return true }
+            KeyEvent.KEYCODE_NOTIFICATION -> { if (e.action == KeyEvent.ACTION_UP && !ctl.decoy) ctl.go("notif"); return true }
+        }
+        // Keyboard shortcuts from the mockup (handy with a keyboard or the phone remote).
+        if (e.action == KeyEvent.ACTION_UP && e.isPrintingKey && ctl.layers.none { it.t in setOf("kb", "lock", "setup") } && ctl.scr != "browser") {
+            when (e.keyCode) {
+                KeyEvent.KEYCODE_M -> { ctl.menu(); return true }
+                KeyEvent.KEYCODE_S -> { ctl.openSet(); return true }
+                KeyEvent.KEYCODE_Q -> { if (!ctl.decoy && ctl.layers.isEmpty()) ctl.push("qp"); return true }
+                KeyEvent.KEYCODE_N -> { if (!ctl.decoy && ctl.layers.isEmpty()) ctl.push("notif"); return true }
+                KeyEvent.KEYCODE_H -> { ctl.goHome(); return true }
+            }
+        }
+        if (ctl.interceptKey(e)) return true
+        val handled = super.dispatchKeyEvent(e)
+        // Nothing took a D-pad press: focus got lost in a redraw, so put it back.
+        if (!handled && e.action == KeyEvent.ACTION_DOWN && e.keyCode in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_CENTER) ctl.refocus++
+        return handled
     }
 }

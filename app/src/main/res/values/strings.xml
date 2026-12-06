@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">FluidTV</string>
+    <string name="a11y_desc">Makes the Home button on your remote open FluidTV, and lets you hold Menu to take a screenshot in any app. FluidTV does not read what is on your screen or what you type.</string>
+</resources>
