@@ -44,6 +44,7 @@ fun LayerView(l: Layer) {
         "photo" -> PhotoView(l)
         "boot" -> BootSplash()
         "adbhelp" -> AdbHelp(l)
+        "restricted" -> RestrictedHelp()
         "settings" -> SettingsPanel(l)
         "pedit" -> ProfileEdit(l)
         "picpick" -> PicturePick(l)
@@ -104,6 +105,47 @@ fun AdbHelp(l: Layer) {
         androidx.compose.foundation.layout.Row(Modifier.padding(horizontal = 16.u), horizontalArrangement = Arrangement.spacedBy(10.u)) {
             Btn("Done", "ad0", def = true) { ctl.pop() }
             Btn("Open Android settings", "ad1") { ctl.openAndroidSettings() }
+        }
+    }
+}
+
+/**
+ * Android 13+ blocks Accessibility for apps that weren't installed from a store, and Google TV has
+ * no "Allow restricted settings" menu to lift it. Explain that, and give the one-time ADB fix as
+ * text and as a QR code (scan it with a phone to copy the commands).
+ */
+@Composable
+fun RestrictedHelp() {
+    val ctl = LocalCtl.current; val look = LocalLook.current
+    val ip = io.github.lin8x.fluidtv.FluidApp.app.live.connection().third.split('|').firstOrNull()?.takeIf { it.isNotEmpty() } ?: "<TV address>"
+    val cmds = "adb connect $ip:5555\n" + io.github.lin8x.fluidtv.feature.Perms.restrictedFix(ctl.ctx)
+    // Leave once the block is lifted (FluidTV is checked again when you come back to it).
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        while (true) { kotlinx.coroutines.delay(1500); if (io.github.lin8x.fluidtv.feature.Perms.a11yOn(ctl.ctx)) { ctl.toast("Accessibility is on"); ctl.pop(); break } }
+    }
+    CardBox("Android blocked Accessibility for FluidTV",
+        "Android 13 and newer block Accessibility for apps installed from a USB drive, a browser or a file manager. That's why the switch turns itself off. Phones have an \"Allow restricted settings\" menu; Google TV doesn't, so it takes one minute from a computer, once.", 1000) {
+        androidx.compose.foundation.layout.Row(Modifier.padding(horizontal = 16.u), horizontalArrangement = Arrangement.spacedBy(20.u)) {
+            androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
+                T("1. On the TV: Settings › System › About, press OK on Android TV OS build 7 times. Then Settings › System › Developer options › USB debugging (and Network debugging) on.", 15, 500, look.tmut, lines = 3)
+                Spacer(Modifier.height(8.u))
+                T("2. On a computer on the same Wi-Fi, with Android platform-tools, run:", 15, 500, look.tmut, lines = 2)
+                Spacer(Modifier.height(6.u))
+                T(cmds, 14, 600, look.tfg, Modifier.clip(RoundedCornerShape(12.u)).background(look.card).padding(12.u), lines = 5)
+                Spacer(Modifier.height(8.u))
+                T("Or run ./scripts/adb-setup.sh $ip from FluidTV's source code: it does all of this.", 14, 500, look.tmut, lines = 2)
+            }
+            androidx.compose.foundation.layout.Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                Qr(cmds, 200); T("Scan to copy the commands", 13, 600, look.tmut, Modifier.padding(top = 6.u))
+            }
+        }
+        Spacer(Modifier.height(14.u))
+        androidx.compose.foundation.layout.Row(Modifier.padding(horizontal = 16.u), horizontalArrangement = Arrangement.spacedBy(10.u)) {
+            Btn("Done", "rs0", def = true) { ctl.pop() }
+            Btn("Try Android's switch anyway", "rs1") {
+                ctl.pop(); runCatching { ctl.activity?.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
+            Btn("Use the ADB home instead", "rs2") { ctl.pop(); ctl.push("adbhome") }
         }
     }
 }

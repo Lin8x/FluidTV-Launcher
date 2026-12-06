@@ -60,7 +60,7 @@ fun Setup(l: Layer) {
     var gen by remember { mutableStateOf(0) }
     fun re(focus: String? = null) { gen++; l.root.want = focus; l.root.last = null; l.root.saved = null; ctl.refocus++ }
     fun go(n: Int) { l.d["st"] = n.coerceIn(0, OB.lastIndex); re() }
-    l.d["back"] = { if (o["pq"] != null) { askNext(ctl, o, false) { re() } } else if (st > 0) go(st - 1) }
+    l.d["back"] = { if (o["pq"] != null) { permBack(o); re("pa") } else if (st > 0) go(st - 1) }
     fun finish() {
         val owner = ctl.profiles.first { it.kind == "owner" }
         if (owner.n.isBlank()) ctl.setProfile(owner.id) { it.copy(n = (o["name"] as? String)?.ifBlank { null } ?: "Me") }
@@ -114,41 +114,69 @@ fun Setup(l: Layer) {
             }
         }
         "home" -> {
-            title = "Make Home open FluidTV"; para = "Google TV does not let other home screens take over the usual way, so pick how FluidTV takes the Home button."
+            val isHome = ctl.isDefaultHome(); val a11y = Perms.a11yOn(ctl.ctx)
+            title = "Make Home open FluidTV"
+            para = when {
+                isHome -> "Done: FluidTV is your home app. Pressing Home on your remote opens it."
+                a11y && o["home"] != "adb" -> "Done: FluidTV catches the Home button through Accessibility."
+                o["homeTried"] == true -> "Google TV kept Home for its own launcher, as it does for every other home screen. Pick how FluidTV takes the Home button instead."
+                else -> "FluidTV asks Android first. Google TV usually says no to other home screens, so pick a way for FluidTV to take the Home button if it does."
+            }
             body = {
                 ObChoice(o, "home", listOf(Triple("both", "Both ways", "Accessibility now, plus the ADB way as a backup"), Triple("acc", "Accessibility only", "No computer needed. A Google TV update can undo it"), Triple("adb", "ADB only", "Two minutes with a computer on your network. Always works")), "both", ::set)
-                if (o["home"] != "acc") T("The ADB steps are in Settings › System › Home button.", 14, 500, look.tmut, Modifier.padding(top = 10.u))
+                T(if (Perms.restricted(ctl.ctx)) "This TV blocks Accessibility for apps installed from a USB drive or browser. FluidTV shows the one-time fix." else "Stuck later? Hold Home for 5 seconds to go back to the TV's own home screen.",
+                    14, 500, look.tmut, Modifier.padding(top = 10.u), lines = 2)
+            }
+            if (!isHome && !(a11y && o["home"] != "adb")) {
+                prim = "Set it up now" to {
+                    o["homeTried"] = true
+                    ctl.askHomeRole { ok ->
+                        when {
+                            ok -> { ctl.toast("FluidTV is now your home app"); re("obnext") }
+                            o["home"] == "adb" -> { ctl.push("adbhome"); re("obnext") }
+                            else -> ctl.requestPerm("home") { re("obnext") }
+                        }
+                    }
+                }
+                sec = "Skip for now" to { go(st + 1) }
             }
         }
         "perms" -> {
             val pq = o["pq"] as? List<*>
+            val pi = (o["pi"] as? Int) ?: 0
             val asked = PERMS.any { (k) -> ctl.D("ob").obj()[k] != null }
             title = if (pq != null) "Android is asking" else "A few Android permissions"
-            para = when { pq != null -> "Choose Allow to open Android's own screen for it, or Don't allow. You can change it later in Settings › System › Permissions."
-                asked -> "Here is what you chose. Anything you said no to can be turned on later."
+            para = when { pq != null -> "Choose Allow to open Android's own screen for it, or Not now. Back goes to the one before."
+                asked -> "Here is what you chose. Press OK on any of them to ask again."
                 else -> "FluidTV only uses each one for what is listed. You can say no to any of them." }
             body = {
                 if (pq != null) {
-                    val k = pq.first() as String
+                    val k = pq[pi] as String
                     val (_, lab, why) = PERMS.first { it.first == k }
                     Column(Modifier.clip(RoundedCornerShape(20.u)).background(look.card).padding(20.u).width(560.u)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.u)) {
                             Glyph(PERM_ICON[k] ?: "gear", Modifier.size(34.u)); T("Allow FluidTV to use ${lab.lowercase()}?", 20, 800, lines = 2)
                         }
                         T(why, 15, 500, look.tmut, Modifier.padding(top = 8.u), lines = 3)
-                        T("${(o["pi"] as Int) + 1} of ${o["pn"]}", 13, 600, look.tmut, Modifier.padding(top = 8.u))
+                        PERM_MORE[k]?.let { T(it, 14, 500, look.tmut, Modifier.padding(top = 6.u), lines = 3) }
+                        T("${pi + 1} of ${pq.size}", 13, 600, look.tmut, Modifier.padding(top = 8.u))
                     }
                     Spacer(Modifier.height(16.u))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.u)) {
-                        Btn("Allow", "pa", def = true, pri = true) { ctl.requestPerm(k) { recordPerm(ctl, k); askNext(ctl, o, true) { re() } } }
-                        Btn("Don't allow", "pd") { recordPerm(ctl, k, false); askNext(ctl, o, true) { re() } }
+                        if (pi > 0) Btn("Back", "pb") { permBack(o); re("pa") }
+                        Btn("Allow", "pa", def = true, pri = true) { ctl.requestPerm(k) { recordPerm(ctl, k); permNext(o); re("pa") } }
+                        Btn("Not now", "pd") { recordPerm(ctl, k, false); permNext(o); re("pa") }
                     }
-                } else Column(verticalArrangement = Arrangement.spacedBy(8.u)) {
+                } else Column(verticalArrangement = Arrangement.spacedBy(6.u)) {
                     PERMS.forEach { (k, lab, why) ->
-                        val v = ctl.D("ob").obj()[k]?.i(-1)
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.u)) {
-                            Glyph(PERM_ICON[k] ?: "gear", Modifier.size(22.u), if (v == 1) Color(0xFF2FBF71) else if (v == 0) Color(0xFFFF6B6B) else look.tfg)
-                            Column { T(lab + when (v) { 1 -> "  · Allowed"; 0 -> "  · Not allowed"; else -> "" }, 15, 700); T(if (v == 0) "Off: ${PERM_NO[k]}" else why, 13, 500, look.tmut, lines = 2) }
+                        val v = if (Perms.granted(ctl.ctx, k)) 1 else ctl.D("ob").obj()[k]?.i(-1)
+                        var f by remember { mutableStateOf(false) }
+                        Row(Modifier.width(640.u).tv("pr_$k", { o["pq"] = listOf(k); o["pi"] = 0; re("pa") }, onFocus = { f = it }).clip(RoundedCornerShape(12.u))
+                            .background(if (f) look.sel else Color.Transparent).padding(horizontal = 12.u, vertical = 5.u),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.u)) {
+                            val fg = if (f) look.selfg else look.tfg
+                            Glyph(PERM_ICON[k] ?: "gear", Modifier.size(22.u), if (f) fg else if (v == 1) Color(0xFF2FBF71) else if (v == 0) Color(0xFFFF6B6B) else fg)
+                            Column { T(lab + when (v) { 1 -> "  · Allowed"; 0 -> "  · Not allowed"; else -> "" }, 15, 700, fg); T(if (v == 0) "Off: ${PERM_NO[k]}" else why, 13, 500, if (f) fg.copy(alpha = .8f) else look.tmut, lines = 1) }
                         }
                     }
                 }
@@ -158,11 +186,11 @@ fun Setup(l: Layer) {
                 !asked -> prim = "Ask me now" to {
                     val q = PERMS.map { it.first }.filter { !Perms.granted(ctl.ctx, it) }
                     PERMS.forEach { (k) -> if (Perms.granted(ctl.ctx, k)) recordPerm(ctl, k, true) }
-                    if (q.isEmpty()) { ctl.toast("Everything is already allowed"); re() } else { o["pq"] = q; o["pi"] = 0; o["pn"] = q.size; re("pa") }
+                    if (q.isEmpty()) { ctl.toast("Everything is already allowed"); re() } else { o["pq"] = q; o["pi"] = 0; re("pa") }
                 }
                 else -> {
-                    val no = PERMS.filter { (k) -> ctl.D("ob").obj()[k]?.i(-1) == 0 }.map { it.first }
-                    if (no.isNotEmpty()) sec = "Ask again for ${no.size} I said no to" to { o["pq"] = no; o["pi"] = 0; o["pn"] = no.size; re("pa") }
+                    val no = PERMS.filter { (k) -> !Perms.granted(ctl.ctx, k) && ctl.D("ob").obj()[k]?.i(-1) == 0 }.map { it.first }
+                    if (no.isNotEmpty()) sec = "Ask again for ${no.size} I said no to" to { o["pq"] = no; o["pi"] = 0; re("pa") }
                 }
             }
         }
@@ -234,8 +262,8 @@ fun Setup(l: Layer) {
         Ambient(look.acc, Color(0xFF6A3CF5), true, Modifier.fillMaxSize())
         if (tour) T("Welcome tour · choices here change your settings", 14, 700, look.tmut, Modifier.align(Alignment.TopCenter).padding(top = 40.u))
         if (s != "done") Box(Modifier.align(Alignment.TopEnd).padding(top = 34.u, end = 56.u)) { Chip(if (tour) "Close tour" else "Skip setup", "skip") { finish() } }
-        Row(Modifier.fillMaxSize().padding(horizontal = 90.u), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(70.u)) {
-            Box(Modifier.width(380.u), contentAlignment = Alignment.Center) { key(gen) { ObVisual(s, o) } }
+        Row(Modifier.fillMaxSize().padding(horizontal = 64.u), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(56.u)) {
+            key(s) { ObVisual(s, o, gen) }
             Column(Modifier.weight(1f)) {
                 T(title, 42, 800, lines = 2, lh = 1.1f); Spacer(Modifier.height(10.u)); T(para, 18, 500, look.tmut, lines = 3, lh = 1.4f)
                 Spacer(Modifier.height(22.u))
@@ -262,13 +290,25 @@ private fun recordPerm(ctl: Ctl, k: String, granted: Boolean = Perms.granted(ctl
     ctl.set("D.ob", ctl.D("ob").obj().let { kotlinx.serialization.json.JsonObject(it + (k to js(if (granted) 1 else 0))) })
 }
 
-private fun askNext(ctl: Ctl, o: MutableMap<String, Any?>, advance: Boolean, re: () -> Unit) {
-    @Suppress("UNCHECKED_CAST") val q = (o["pq"] as? List<String>)?.drop(1) ?: emptyList()
-    if (!advance) recordPerm(ctl, (o["pq"] as List<*>).first() as String, false)
-    o["pi"] = ((o["pi"] as? Int) ?: 0) + 1
-    o["pq"] = q.ifEmpty { null }
-    re()
+/** Next permission in the queue; past the last one, back to the list. */
+private fun permNext(o: MutableMap<String, Any?>) {
+    val n = ((o["pi"] as? Int) ?: 0) + 1
+    if (n >= ((o["pq"] as? List<*>)?.size ?: 0)) { o["pq"] = null; o["pi"] = 0 } else o["pi"] = n
 }
+
+/** Back while Android is asking: the permission before, or the list from the first one. */
+private fun permBack(o: MutableMap<String, Any?>) {
+    val n = ((o["pi"] as? Int) ?: 0) - 1
+    if (n < 0) { o["pq"] = null; o["pi"] = 0 } else o["pi"] = n
+}
+
+/** What Android will show for the special ones, so the next screen isn't a surprise. */
+private val PERM_MORE = mapOf(
+    "home" to "Android opens Accessibility. Choose FluidTV, turn it on, then press Back to come back here.",
+    "vpn" to "Only for \"My VPN\" (your own WireGuard tunnel). Android shows a Connection request: choose OK. Skip it if you don't use a VPN.",
+    "usage" to "Android opens Usage access. Choose FluidTV, turn it on, then press Back.",
+    "notif" to "Android opens Notification access. Turn FluidTV on, then press Back.",
+)
 
 @Composable
 private fun ObChoice(o: Map<String, Any?>, key: String, opts: List<Triple<String, String, String>>, rec: String?, set: (String, String) -> Unit) {
@@ -307,27 +347,5 @@ private fun Tip(g: String, t: String, s: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(16.u), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(52.u).clip(RoundedCornerShape(14.u)).background(look.card2), contentAlignment = Alignment.Center) { Glyph(g, Modifier.size(28.u)) }
         Column { T(t, 18, 700); T(s, 15, 500, look.tmut) }
-    }
-}
-
-/** Left-hand picture for each step: the logo, a remote, the layout, and so on. */
-@Composable
-private fun ObVisual(s: String, o: Map<String, Any?>) {
-    val ctl = LocalCtl.current; val look = LocalLook.current
-    when (s) {
-        "welcome", "done" -> Image(painterResource(R.drawable.ic_logo), null, Modifier.size(200.u))
-        "name" -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(140.u).clip(CircleShape).background(Color(0xFF6A3CF5)), contentAlignment = Alignment.Center) {
-                T(((o["name"] as? String)?.firstOrNull()?.uppercase() ?: "?"), 64, 800, Color.White)
-            }
-            Spacer(Modifier.height(14.u)); T((o["name"] as? String)?.ifEmpty { null } ?: "Your name", 24, 800)
-        }
-        "people" -> Row(horizontalArrangement = Arrangement.spacedBy((-16).u)) {
-            ctl.profiles.filter { it.kind != "decoy" }.filter { p -> when (o["people"]) { "me" -> p.kind == "owner"; "guest" -> p.kind != "kids"; else -> true } }.forEach { Avatar(it, 96) }
-        }
-        "layout" -> Glyph(when (o["mode"]) { "X" -> "grid"; "P" -> "image"; "S" -> "layers"; else -> "film" }, Modifier.size(180.u), look.acc)
-        "lock" -> Glyph("lock", Modifier.size(170.u), look.acc)
-        "connect" -> Row(horizontalArrangement = Arrangement.spacedBy(18.u)) { listOf("play", "shield", "phone").forEach { Glyph(it, Modifier.size(90.u), look.acc) } }
-        else -> Glyph(when (s) { "home" -> "power"; "perms" -> "key"; "look" -> "brush"; "remote" -> "remote"; else -> "star" }, Modifier.size(170.u), look.acc)
     }
 }

@@ -132,6 +132,8 @@ fun Ctl.setAct(a: String) {
         "atrest" -> toast("Encrypted at rest: AES-256-GCM, key kept in the Android Keystore, PINs stored only as salted hashes")
         "setdef" -> push("deflaunch")
         "homestatus" -> toast(homeStatus())
+        "homeesc" -> escapeHome()
+        "homeback" -> takeHomeBack()
         "srcqr" -> push("qr", "t" to "Source code", "url" to "https://github.com/Lin8x/FluidTV-Launcher",
             "sub" to "Scan to open the code on your phone. Apache-2.0: you can read, change and share it.")
         else -> (acts[a] ?: acts[head])?.invoke(arg) ?: toast("This arrives in a later update")
@@ -212,7 +214,56 @@ fun Ctl.isDefaultHome(): Boolean {
     return ri?.activityInfo?.packageName == ctx.packageName
 }
 
+/**
+ * Asks Android to make FluidTV the home app: the Home role where Android offers it, otherwise
+ * Android's Default home app screen, otherwise the "Open with" chooser. [after] gets whether it
+ * worked. Google TV keeps the role for its own launcher, so there it usually comes back false.
+ */
+fun Ctl.askHomeRole(after: (Boolean) -> Unit) {
+    val act = activity ?: return after(false)
+    if (isDefaultHome()) return after(true)
+    permReturn = { after(isDefaultHome()) }
+    val ok = runCatching {
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            val rm = ctx.getSystemService(android.app.role.RoleManager::class.java)
+            if (rm != null && rm.isRoleAvailable(android.app.role.RoleManager.ROLE_HOME) && !rm.isRoleHeld(android.app.role.RoleManager.ROLE_HOME)) {
+                act.startActivityForResult(rm.createRequestRoleIntent(android.app.role.RoleManager.ROLE_HOME), 78); return@runCatching true
+            }
+        }
+        val hs = Intent(android.provider.Settings.ACTION_HOME_SETTINGS)
+        val target = hs.resolveActivity(ctx.packageManager)
+        // Android TV answers this with an empty stub screen, so only use a real one.
+        if (target != null && !target.className.endsWith("EmptyStubActivity")) { act.startActivity(hs.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return@runCatching true }
+        act.startActivity(Intent.createChooser(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), "Choose your home screen").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true
+    }.getOrDefault(false)
+    if (!ok) { permReturn = null; after(false) }
+}
+
+/**
+ * The way out: FluidTV stops taking the Home button, stops being the default home app, and opens
+ * the TV's own home screen. Settings › System › Home button › Take the Home button back undoes it.
+ */
+fun Ctl.escapeHome() {
+    set("D.homePaused", 1)
+    @Suppress("DEPRECATION") runCatching { ctx.packageManager.clearPackagePreferredActivities(ctx.packageName) }
+    val pm = ctx.packageManager
+    val stock = io.github.lin8x.fluidtv.service.HomeService.STOCK.firstNotNullOfOrNull { p ->
+        Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(p).takeIf { it.resolveActivity(pm) != null }
+    }
+    val msg = if (stock != null) "FluidTV let go of the Home button. To take it back: FluidTV › Settings › System › Home button"
+        else "FluidTV let go of the Home button, but the TV's own home screen is turned off (the ADB way). From a computer: adb shell pm enable com.google.android.apps.tv.launcherx"
+    android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_LONG).show()
+    runCatching { ctx.startActivity((stock ?: Intent(android.provider.Settings.ACTION_SETTINGS)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
+/** Undoes [escapeHome]. */
+fun Ctl.takeHomeBack() {
+    set("D.homePaused", 0)
+    toast(if (Perms.a11yOn(ctx) || isDefaultHome()) "FluidTV has the Home button again" else "Home button on. Allow Accessibility so Home opens FluidTV")
+}
+
 fun Ctl.homeStatus(): String = when {
+    D("homePaused").b() -> "Paused: Home opens the TV's own home screen"
     isDefaultHome() -> "Working: FluidTV is the default home app"
     Perms.a11yOn(ctx) && D("home").s() != "ADB" -> "Working through Accessibility"
     else -> "Not set up yet: Home still opens the stock launcher"

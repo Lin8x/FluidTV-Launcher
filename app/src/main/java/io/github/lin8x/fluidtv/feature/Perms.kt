@@ -15,6 +15,7 @@ import android.provider.Settings
 import androidx.core.content.ContextCompat
 import io.github.lin8x.fluidtv.service.HomeService
 import io.github.lin8x.fluidtv.service.NotifListener
+import io.github.lin8x.fluidtv.data.obj
 import io.github.lin8x.fluidtv.ui.Ctl
 
 /** The eight permissions from the mockup, checked and requested with Android's own screens. */
@@ -39,6 +40,26 @@ object Perms {
         @Suppress("DEPRECATION")
         val m = if (Build.VERSION.SDK_INT >= 29) ops.unsafeCheckOpNoThrow(name, Process.myUid(), ctx.packageName) else ops.checkOpNoThrow(name, Process.myUid(), ctx.packageName)
         return m == AppOpsManager.MODE_ALLOWED
+    }
+
+    /**
+     * Android 13+ blocks Accessibility for apps installed from a USB drive, a browser or a file
+     * manager ("Restricted setting"). Google TV has no "Allow restricted settings" menu to undo it,
+     * so it takes one ADB command. True when that block is on for FluidTV.
+     */
+    fun restricted(ctx: Context): Boolean {
+        if (Build.VERSION.SDK_INT < 33) return false
+        val ops = ctx.getSystemService(AppOpsManager::class.java)
+        val m = runCatching { ops.unsafeCheckOpNoThrow("android:access_restricted_settings", Process.myUid(), ctx.packageName) }.getOrDefault(AppOpsManager.MODE_ALLOWED)
+        return m != AppOpsManager.MODE_ALLOWED && m != AppOpsManager.MODE_DEFAULT
+    }
+
+    /** The commands that lift the block and turn FluidTV's Accessibility service on, from a computer. */
+    fun restrictedFix(ctx: Context): String {
+        val p = ctx.packageName
+        return "adb shell appops set $p ACCESS_RESTRICTED_SETTINGS allow\n" +
+            "adb shell settings put secure enabled_accessibility_services $p/${HomeService::class.java.name}\n" +
+            "adb shell settings put secure accessibility_enabled 1"
     }
 
     fun a11yOn(ctx: Context): Boolean = HomeService.instance != null ||
@@ -75,7 +96,7 @@ object Perms {
     fun adb(ctx: Context, k: String): String {
         val p = ctx.packageName
         return when (k) {
-            "home" -> "adb shell settings put secure enabled_accessibility_services $p/${HomeService::class.java.name}\nadb shell settings put secure accessibility_enabled 1"
+            "home" -> restrictedFix(ctx)
             "usage" -> "adb shell appops set $p GET_USAGE_STATS allow"
             "notif" -> "adb shell cmd notification allow_listener $p/${NotifListener::class.java.name}"
             "overlay" -> "adb shell appops set $p SYSTEM_ALERT_WINDOW allow"
@@ -91,8 +112,21 @@ object Perms {
 fun Ctl.requestPerm(k: String, after: (() -> Unit)? = null) {
     val act = activity ?: return
     if (Perms.granted(ctx, k)) { toast("Already allowed"); after?.invoke(); return }
+    if (k == "home" && Perms.restricted(ctx)) { push("restricted", "onpop" to after); return }
     val rt = Perms.runtime(k)
-    if (rt != null) { askRuntime(rt) { after?.invoke() }; return }
+    if (rt != null) {
+        // Said no twice (or "Don't ask again"): Android won't show its dialog, so open FluidTV's App info instead.
+        val askedBefore = D("permAsked").obj()[k] != null
+        if (askedBefore && rt.none { act.shouldShowRequestPermissionRationale(it) }) {
+            toast("Android won't ask again. Open Permissions here and allow it")
+            permReturn = after
+            runCatching { act.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                .onFailure { permReturn = null; push("adbhelp", "k" to k, "onpop" to after) }
+            return
+        }
+        set("D.permAsked", kotlinx.serialization.json.JsonObject(D("permAsked").obj() + (k to io.github.lin8x.fluidtv.data.js(1))))
+        askRuntime(rt) { after?.invoke() }; return
+    }
     val i = Perms.screen(ctx, k)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     if (i == null || (i.resolveActivity(ctx.packageManager) == null && k != "vpn")) { push("adbhelp", "k" to k, "onpop" to after); return }
     permReturn = after

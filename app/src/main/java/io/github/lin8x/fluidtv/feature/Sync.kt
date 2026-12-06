@@ -60,7 +60,7 @@ object Sync {
     private var job: Job? = null
 
     /** Never leaves this TV when "Each TV keeps its own network, display and sound" is on. */
-    private val LOCAL = listOf("sec", "via", "vpn", "wgConf", "vm", "killsw", "home", "stRoot", "stDir", "stTree", "tvName", "tvId", "tvOwn",
+    private val LOCAL = listOf("sec", "via", "vpn", "wgConf", "vm", "killsw", "home", "homePaused", "permAsked", "stRoot", "stDir", "stTree", "tvName", "tvId", "tvOwn",
         "bootSeen", "wrong", "ob", "server", "syncPending", "syncKeys", "syncClock", "argon", "syncHist", "syncSeq", "syncTs", "pc", "geoCity", "lat", "lon", "bkLast", "bks")
 
     private fun category(p: String, k: String): String = when {
@@ -285,7 +285,7 @@ object Sync {
         }
         Keys.set(ctl.ctx, Crypto.unb64(r["key"].s()))
         val st = JSON.decodeFromString(AppState.serializer(), r["snap"].s())
-        val keep = listOf("tvId", "tvName", "sec", "via", "home", "stRoot", "stDir", "server")
+        val keep = listOf("tvId", "tvName", "sec", "via", "home", "homePaused", "stRoot", "stDir", "server")
         var d = st.d; keep.forEach { k -> ctl.d[k]?.let { d = JsonObject(d + (k to it)) } }
         d = JsonObject(d + ("server" to JsonObject(ctl.D("server").obj() + ("token" to js(r["token"].s())))))
         ctl.profiles.clear(); ctl.profiles.addAll(st.profiles)
