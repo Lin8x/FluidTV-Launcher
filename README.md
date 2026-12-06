@@ -29,7 +29,7 @@ A fast, private home screen for Android TV and Google TV, made for low-RAM boxes
 # Overview
 
 The home screen that came with your TV box is an ad board. It fills the screen with "recommended"
-shows, slows down cheap boxes, and reports what you watch.
+shows, slows down cheap boxes, and is built around tracking what you watch.
 
 FluidTV replaces it with one that's only yours:
 
