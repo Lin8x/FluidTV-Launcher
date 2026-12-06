@@ -221,11 +221,8 @@ class Ctl(val ctx: Context, val repo: AppRepo, private val store: Store) {
     fun applyPreset(name: String, target: String = pid) {
         val p: JsonObject = PRESETS[name]?.v ?: (D("myPresets") as? JsonObject)?.get(name) as? JsonObject ?: return
         val ix = profiles.indexOfFirst { it.id == target }; if (ix < 0) return
-        var s = profiles[ix].s
-        PRESET_KEYS.forEach { k -> p[k]?.let { s = s.with(k, it) } }
-        p["e"]?.let { s = s.with("e", it) }
-        (p["wd"] as? JsonObject)?.forEach { (k, v) -> s = s.with("wd.$k", v) }
-        s = s.with("preset", js(name))
+        // Widgets stay where you put them: a look never adds, moves or removes one.
+        val s = io.github.lin8x.fluidtv.data.withPreset(profiles[ix].s, p, name)
         profiles[ix] = profiles[ix].copy(s = s)
         changeHooks.forEach { it(target, "preset", js(name)) }
     }
@@ -438,6 +435,7 @@ class Ctl(val ctx: Context, val repo: AppRepo, private val store: Store) {
 
     /** The Menu key, or holding OK: options for whatever is focused. */
     fun menu() {
+        if (peek) { endPeek(); return }
         val t = top()
         if (t != null && t.t in setOf("saver", "photo")) { pop(); return }
         if (mv != null) return
@@ -446,15 +444,19 @@ class Ctl(val ctx: Context, val repo: AppRepo, private val store: Store) {
 
     /** Keys a layer swallows before focus sees them. */
     fun interceptKey(e: android.view.KeyEvent): Boolean {
+        // "Just the wallpaper": any key brings the home screen back (checked first: at home no layer is open).
+        if (peek) {
+            if (e.action == android.view.KeyEvent.ACTION_DOWN && e.repeatCount == 0) endPeek()
+            return true
+        }
         val t = top() ?: return false
         if (t.t == "saver" || t.t == "photo") { if (e.action == android.view.KeyEvent.ACTION_UP) pop(); return true }
         if (t.t == "boot") return true
-        if (peek && e.action == android.view.KeyEvent.ACTION_DOWN) {
-            if (e.keyCode == android.view.KeyEvent.KEYCODE_DPAD_LEFT) return true
-            peek = false; refocus++; return true
-        }
         return false
     }
+
+    /** Leaves "just the wallpaper" and puts focus back on the tile it left from. */
+    fun endPeek() { if (peek) { peek = false; refocus++ } }
 
     private fun locked(): Boolean = layers.any { (it.t == "lock" && it.d["cancel"] != true) || it.t == "setup" || (it.t == "who" && it.d["start"] == true) || it.t == "boot" }
 

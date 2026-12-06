@@ -64,22 +64,19 @@ data class Preset(val desc: String, val like: String, val v: JsonObject)
 
 private fun pre(shape: String, radius: Int, corner: String, names: String, icon: String, fx: String,
                 shadow: String, stroke: String, gloss: String, grain: Int = 0, reflect: Int = 0, rstr: Int = 40,
-                duo: String = "Off", sat: Int = 100, bri: Int = 100, wd: Map<String, String>? = null): JsonObject {
+                duo: String = "Off", sat: Int = 100, bri: Int = 100): JsonObject {
     val e = jo("shadow" to shadow, "stroke" to stroke, "gloss" to gloss, "grain" to grain, "reflect" to reflect,
         "rstr" to rstr, "duo" to duo, "inner" to 0, "sat" to sat, "bri" to bri)
     val m = mutableMapOf<String, Any?>("shape" to shape, "size" to "L", "radius" to radius, "corner" to corner,
         "names" to names, "icon" to icon, "fx" to fx, "e" to e)
-    if (wd != null) m["wd"] = wd
     return js(m) as JsonObject
 }
 
 val PRESETS: LinkedHashMap<String, Preset> = linkedMapOf(
     "Shelf" to Preset("Big wide tiles, a soft sheen and a deep floating shadow", "Apple TV",
-        pre("Wide", 16, "Rounded", "Focused", "Original", "Lift", "Float", "None", "Sheen",
-            wd = mapOf("clock" to "Top bar", "weather" to "Top bar", "notif" to "Top bar"))),
+        pre("Wide", 16, "Rounded", "Focused", "Original", "Lift", "Float", "None", "Sheen")),
     "Cards" to Preset("Compact cards, names always shown, a clean outline on focus", "Google TV",
-        pre("Wide", 12, "Rounded", "Always", "Original", "Outline", "Soft", "None", "None",
-            wd = mapOf("clock" to "Top bar", "weather" to "Top bar", "notif" to "Top bar", "playing" to "Home row", "network" to "Home row"))),
+        pre("Wide", 12, "Rounded", "Always", "Original", "Outline", "Soft", "None", "None")),
     "Channels" to Preset("A big grid of square channel tiles with a frame on focus", "Roku",
         pre("Square", 8, "Rounded", "Never", "Original", "Outline", "None", "Thin", "None")),
     "Flat" to Preset("Square, sharp and flat, pops forward on focus", "Xbox",
@@ -95,8 +92,7 @@ val PRESETS: LinkedHashMap<String, Preset> = linkedMapOf(
     "Neon" to Preset("Dark tiles, accent outlines and a glow", "",
         pre("Wide", 16, "Rounded", "Always", "Mono", "Glow", "Glow", "Accent", "None")),
     "Minimal" to Preset("Small monochrome pills, nothing extra", "",
-        pre("Wide", 40, "Pill", "Focused", "Mono", "Underline", "None", "None", "None",
-            wd = mapOf("clock" to "Top bar", "weather" to "Off", "notif" to "Top bar", "network" to "Off", "playing" to "Off"))),
+        pre("Wide", 40, "Pill", "Focused", "Mono", "Underline", "None", "None", "None")),
     "Retro" to Preset("Cut corners, hard shadows, film grain", "",
         pre("Square", 14, "Cut", "Always", "Original", "Pop", "Hard", "Thick", "None", grain = 1, sat = 125)),
     "Paper" to Preset("Muted colours, long shadows, matte finish", "",
@@ -107,6 +103,14 @@ val PRESETS: LinkedHashMap<String, Preset> = linkedMapOf(
         pre("Square", 22, "Squircle", "Focused", "Original", "Lift", "Float", "None", "Gloss", reflect = 1, rstr = 30)),
 )
 val PRESET_KEYS = listOf("shape", "size", "radius", "corner", "names", "icon", "fx")
+
+/** A profile's settings with a look applied: tile keys and effects only. Widgets, rows and apps stay as they are. */
+fun withPreset(s: JsonObject, p: JsonObject, name: String): JsonObject {
+    var r = s
+    PRESET_KEYS.forEach { k -> p[k]?.let { r = r.with(k, it) } }
+    p["e"]?.let { r = r.with("e", it) }
+    return r.with("preset", js(name))
+}
 
 fun bgDefault(type: String = "Ambient", fx: String = "None", anim: String = "Drift", vig: Int = 0) = jo(
     "type" to type, "col" to "Midnight", "grad" to "Aurora", "img" to null, "fx" to fx, "pat" to "Dots", "fxop" to 70,
