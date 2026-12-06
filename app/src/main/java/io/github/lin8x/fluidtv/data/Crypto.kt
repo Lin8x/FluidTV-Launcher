@@ -19,7 +19,7 @@ import javax.crypto.spec.SecretKeySpec
  *  - At rest: AES-256-GCM with a non-exportable key in the Android Keystore.
  *  - PINs and passwords: never stored, only a salted PBKDF2-HMAC-SHA256 hash.
  *  - Backups and sync: AES-256-GCM with a random 256-bit group key that only your TVs hold
- *    (shown as a 24-word recovery key). Symmetric 256-bit keys keep their strength against
+ *    (shown as a 32-word recovery key). Symmetric 256-bit keys keep their strength against
  *    known quantum attacks, so no extra post-quantum step is needed for data at rest.
  */
 object Crypto {
