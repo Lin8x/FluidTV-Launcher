@@ -48,9 +48,14 @@ class FocusRoot(val id: String) {
     val reqs = HashMap<String, FocusRequester>()
     var last: String? = null
     var def: String? = null
+    var saved: String? = null
+    var everActive = false
+    /** An explicit "focus this next", which beats memory. */
+    var want: String? = null
     fun restore(prefer: String? = null): Boolean {
-        for (k in listOfNotNull(prefer, last, def)) reqs[k]?.let { if (runCatching { it.requestFocus() }.getOrDefault(false)) return true }
-        return reqs.values.firstOrNull()?.let { runCatching { it.requestFocus() }.getOrDefault(false) } ?: false
+        val order = if (everActive) listOfNotNull(prefer, want, saved, last, def) else listOfNotNull(prefer, want, def, last)
+        for (k in order) reqs[k]?.let { if (runCatching { it.requestFocus() }.getOrDefault(false)) { saved = null; want = null; everActive = true; return true } }
+        return false
     }
 }
 
@@ -112,6 +117,17 @@ class Ctl(val ctx: Context, val repo: AppRepo, private val store: Store) {
     }
 
     // per-screen state, like the mockup's globals
+    var browserUrl by mutableStateOf<String?>(null)
+    /** Text typed on a hardware keyboard or the phone goes to whatever keyboard layer is open. */
+    var kbInput: ((String) -> Unit)? = null
+    var askRuntime: (Array<String>, () -> Unit) -> Unit = { _, f -> f() }
+    var permReturn: (() -> Unit)? = null
+    var recOn by mutableStateOf(false)
+    /** Settings actions that features add for themselves (backups, sync, Tor, recording...). */
+    val acts = HashMap<String, (String) -> Unit>()
+    var recStart = 0L
+    var sleepAt by mutableStateOf(0L)
+    private var sleepJob: Job? = null
     var aF by mutableStateOf("All"); var aSort by mutableStateOf("A to Z")
     var cmCat by mutableStateOf(0); var pCat by mutableStateOf(0); var netTab by mutableStateOf(0)
 
@@ -121,6 +137,8 @@ class Ctl(val ctx: Context, val repo: AppRepo, private val store: Store) {
         profiles.clear(); profiles.addAll(initial.profiles); d = initial.d; onboarded = initial.onboarded
         pid = D("defProf").s("me").takeIf { id -> profiles.any { it.id == id && !it.hidden } } ?: profiles.first { !it.hidden }.id
         ready = true
+        launcher = { openItem(it) }
+        syncExtras()
         scope.launch {
             snapshotFlow { AppState(profiles.toList(), d, onboarded) }.debounce(600).collect { st ->
                 launch(Dispatchers.IO) { runCatching { store.save(st) } }
@@ -248,7 +266,7 @@ class Ctl(val ctx: Context, val repo: AppRepo, private val store: Store) {
         return out
     }
 
-    fun listOf(ci: Any?): List<String> = when (ci) { "pin" -> list("pins"); is Int -> cats().getOrNull(ci)?.get("it").strs(); else -> emptyList() }
+    fun ciList(ci: Any?): List<String> = when (ci) { "pin" -> list("pins"); is Int -> cats().getOrNull(ci)?.get("it").strs(); else -> emptyList() }
 
     fun setList(ci: Any?, v: List<String>) {
         when (ci) {
@@ -322,9 +340,9 @@ class Ctl(val ctx: Context, val repo: AppRepo, private val store: Store) {
 
     fun openSet() { if (layers.none { it.t == "settings" }) push("settings", "g" to null, "s" to null) }
 
-    fun openSec(name: String) {
+    fun openSec(name: String, row: String? = null) {
         val l = layers.firstOrNull { it.t == "settings" } ?: push("settings")
-        l.d["s"] = name; l.d["g"] = SettingsModel.groupOf(name); l.root.last = null; refocus++
+        l.d["s"] = name; l.d["g"] = SettingsModel.groupOf(name); l.root.want = row?.let { "r:$it" }; l.root.last = null; refocus++
     }
 
     fun goHome() { clearL(); mv = null; peek = false; scr = "home"; refocus++ }
@@ -337,8 +355,8 @@ class Ctl(val ctx: Context, val repo: AppRepo, private val store: Store) {
         if (mv != null) { mv = null; toast("Saved"); return }
         val l = top()
         if (l != null) {
-            if (l.t == "settings" && l.d["s"] != null) { l.root.last = "sec:" + l.d["s"]; l.d["s"] = null; refocus++; return }
-            if (l.t == "settings" && l.d["g"] != null) { l.root.last = "grp:" + l.d["g"]; l.d["g"] = null; refocus++; return }
+            if (l.t == "settings" && l.d["s"] != null) { l.root.want = "sec:" + l.d["s"]; l.d["s"] = null; refocus++; return }
+            if (l.t == "settings" && l.d["g"] != null) { l.root.want = "grp:" + l.d["g"]; l.d["g"] = null; refocus++; return }
             if (l.t == "setup") { (l.d["back"] as? () -> Unit)?.invoke(); return }
             if ((l.t == "lock" && l.d["cancel"] != true) || l.t == "boot" || (l.t == "who" && l.d["start"] == true)) return
             if (l.t == "apppick" && l.d["one"] != true) { pop(); @Suppress("UNCHECKED_CAST") (l.d["cb"] as? (List<String>) -> Unit)?.invoke(l.d["sel"] as List<String>); return }
@@ -391,6 +409,8 @@ class Ctl(val ctx: Context, val repo: AppRepo, private val store: Store) {
 
     // ---------- start-up, lock, idle ----------
     var backHeld = false
+    var swallowOkUp = false
+    var okDown = false
     private var lastInput = SystemClock.uptimeMillis()
     private var screenWasOff = false
     private var idleJob: Job? = null
@@ -490,6 +510,40 @@ class Ctl(val ctx: Context, val repo: AppRepo, private val store: Store) {
     /** Opens an app, a FluidTV screen, a web app or a photo. */
     var launcher: (Item) -> Unit = {}
     fun launch(it: Item) = launcher(it)
+
+    // ---------- sleep timer ----------
+    fun sleepLabel(): String = if (sleepAt == 0L) "Off" else "${((sleepAt - System.currentTimeMillis()) / 60_000).coerceAtLeast(1)} min"
+    fun cycleSleep() {
+        val opts = listOf(0, 30, 60, 120)
+        val cur = if (sleepAt == 0L) 0 else ((sleepAt - System.currentTimeMillis()) / 60_000).toInt()
+        val next = opts.firstOrNull { it > cur + 1 } ?: 0
+        sleepJob?.cancel()
+        sleepAt = if (next == 0) 0L else System.currentTimeMillis() + next * 60_000L
+        if (next > 0) sleepJob = later(next * 60_000L) { sleepAt = 0; goToSleep() }
+        toast(if (next == 0) "Sleep timer off" else "The TV sleeps in $next min")
+    }
+
+    /** Turns the screen off: the accessibility service can, otherwise start the screensaver. */
+    fun goToSleep() {
+        val svc = io.github.lin8x.fluidtv.service.HomeService.instance
+        if (svc != null && android.os.Build.VERSION.SDK_INT >= 28 && svc.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)) return
+        runCatching { activity?.startActivity(android.content.Intent(android.content.Intent.ACTION_MAIN).setClassName("com.android.systemui", "com.android.systemui.Somnambulator")) }
+            .onFailure { push("saver") }
+    }
+
+    fun pickIconPack(id: String?) {
+        val packs = io.github.lin8x.fluidtv.data.IconPacks.installed(ctx)
+        if (packs.isEmpty()) { toast("No icon packs installed. Icon packs install like apps, for example from F-Droid."); return }
+        val cur = if (id == null) str("iconPack") else (S["ov"].obj()[id].obj()["pack"].s())
+        push("choice", "t" to (if (id == null) "Icon pack for every tile" else "Icon pack for ${nm(id)}"), "sub" to "Apps the pack has no icon for keep their own.",
+            "cur" to (packs.firstOrNull { it.first == cur }?.second ?: "None"),
+            "opts" to (listOf(Triple("None", "Each app's own icon", "box")) + packs.map { Triple(it.second, it.first, "brush") }),
+            "cb" to { v: String ->
+                val p = packs.firstOrNull { it.second == v }?.first
+                if (id == null) set("iconPack", p ?: "") else setKeys(listOf("ov", id, "pack"), p)
+                repo.clearArt()
+            })
+    }
 
     // ---------- misc ----------
     fun later(ms: Long, f: () -> Unit): Job = scope.launch { delay(ms); f() }

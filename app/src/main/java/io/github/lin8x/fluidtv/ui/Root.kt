@@ -106,6 +106,8 @@ fun FluidRoot(ctl: Ctl) {
 fun Base(ctl: Ctl) {
     when (ctl.scr) {
         "home" -> HomeScreen()
+        "apps" -> AppsScreen()
+        "cats" -> CatsScreen()
         else -> OtherScreen(ctl.scr)
     }
 }

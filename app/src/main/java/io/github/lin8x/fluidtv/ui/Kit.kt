@@ -182,10 +182,16 @@ fun Modifier.tv(
         when {
             isOk(code) -> {
                 if (e.type == KeyEventType.KeyDown) {
-                    if (e.nativeKeyEvent.repeatCount == 1 && onMenu != null && !long) { long = true; onMenu() }
+                    if (e.nativeKeyEvent.repeatCount == 0) ctl.okDown = true
+                    if (e.nativeKeyEvent.repeatCount >= 1 && !long && !ctl.swallowOkUp) {
+                        long = true; ctl.swallowOkUp = true
+                        if (onMenu != null) onMenu()
+                    }
                 } else if (e.type == KeyEventType.KeyUp) {
-                    if (!long) onClick()
-                    long = false
+                    // After a long press the release may land on whatever the menu focused: ignore it.
+                    if (ctl.swallowOkUp) ctl.swallowOkUp = false
+                    else if (!long && ctl.okDown) onClick()
+                    long = false; ctl.okDown = false
                 }
                 true
             }
@@ -202,8 +208,10 @@ fun FocusHost(root: FocusRoot, active: Boolean, content: @Composable () -> Unit)
     val ctl = LocalCtl.current
     CompositionLocalProvider(LocalFocusRoot provides root) { content() }
     LaunchedEffect(active, ctl.refocus, root) {
-        if (!active) return@LaunchedEffect
+        if (!active) { if (root.everActive && root.saved == null) root.saved = root.last; return@LaunchedEffect }
         repeat(4) { withFrameNanos { }; if (root.restore()) return@LaunchedEffect }
+        // Nothing remembered or marked default: take the first focusable thing.
+        runCatching { root.reqs.values.firstOrNull()?.requestFocus() }
     }
 }
 
@@ -248,8 +256,8 @@ fun Btn(text: String, key: String, def: Boolean = false, pri: Boolean = false, o
 @Composable
 fun SRow(
     key: String, label: String, help: String? = null, def: Boolean = false, danger: Boolean = false,
-    glyph: String? = null, onMenu: (() -> Unit)? = null, onLR: ((Int) -> Boolean)? = null, onClick: () -> Unit = {},
-    right: @Composable RowScope.(Boolean) -> Unit = {},
+    glyph: String? = null, onMenu: (() -> Unit)? = null, onLR: ((Int) -> Boolean)? = null,
+    right: @Composable RowScope.(Boolean) -> Unit = {}, onClick: () -> Unit = {},
 ) {
     val look = LocalLook.current
     var f by remember { mutableStateOf(false) }

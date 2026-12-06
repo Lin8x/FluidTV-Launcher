@@ -19,6 +19,7 @@ class MainActivity : ComponentActivity() {
     private var backDownAt = 0L
     private var panicFired = false
     private var menuDownAt = 0L
+    private var pendingRt: (() -> Unit)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -31,6 +32,8 @@ class MainActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { ctl.back() }
         })
+        val rt = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { pendingRt?.invoke(); pendingRt = null }
+        ctl.askRuntime = { perms, after -> pendingRt = after; rt.launch(perms) }
         setContent { FluidRoot(ctl) }
     }
 
@@ -39,6 +42,8 @@ class MainActivity : ComponentActivity() {
         ctl.activity = this
         applyWindowFlags()
         ctl.onResume()
+        ctl.permReturn?.let { ctl.permReturn = null; it() }
+        if (ctl.ready) { app.live.refreshBt(); io.github.lin8x.fluidtv.service.NotifListener.instance?.resync() }
     }
 
     override fun onPause() { super.onPause(); ctl.onPause() }
@@ -52,7 +57,9 @@ class MainActivity : ComponentActivity() {
 
     fun applyWindowFlags() {
         // Privacy › Block screenshots and casting of FluidTV
-        if (ctl.ready && ctl.bool("noShots")) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        // "adb shell setprop debug.fluidtv.shots 1" lifts it for testing; nothing else can.
+        val testing = runCatching { Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, "debug.fluidtv.shots") == "1" }.getOrDefault(false)
+        if (ctl.ready && ctl.bool("noShots") && !testing) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         if (android.os.Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!(ctl.ready && ctl.bool("blurRecents")))
     }

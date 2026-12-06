@@ -163,11 +163,12 @@ class AppRepo(private val ctx: Context) {
         return render(d, w, w * 9 / 16).also { b -> cache.put(key, b) }
     }
 
-    fun icon(it: Item, size: Int): ImageBitmap? {
+    fun icon(it: Item, size: Int, pack: String? = null): ImageBitmap? {
         if (it.pkg == null) return null
-        val key = "i:${it.id}:$size"
+        val key = "i:${it.id}:$size:${pack ?: ""}"
         cache.get(key)?.let { b -> return b }
-        val d = runCatching { pm.getActivityIcon(ComponentName(it.pkg, it.cls!!)) }.getOrNull()
+        val d = pack?.let { p -> IconPacks.icon(ctx, p, it.pkg, it.cls!!) }
+            ?: runCatching { pm.getActivityIcon(ComponentName(it.pkg, it.cls!!)) }.getOrNull()
             ?: runCatching { pm.getApplicationIcon(it.pkg) }.getOrNull() ?: return null
         val b = render(d, size, size)
         if (it.id !in colors) sample(b.asAndroidBitmap())?.let { c -> colors[it.id] = c }
@@ -216,12 +217,12 @@ class Art(val bmp: ImageBitmap, val banner: Boolean)
 
 /** Loads artwork off the main thread; shows nothing until ready, so scrolling stays smooth. */
 @Composable
-fun rememberArt(repo: AppRepo, item: Item, banner: Boolean, px: Int): State<Art?> =
-    produceState<Art?>(null, item.id, banner, px) {
+fun rememberArt(repo: AppRepo, item: Item, banner: Boolean, px: Int, pack: String? = null): State<Art?> =
+    produceState<Art?>(null, item.id, banner, px, pack) {
         value = withContext(Dispatchers.IO) {
             runCatching {
                 (if (banner) repo.banner(item, px)?.let { Art(it, true) } else null)
-                    ?: repo.icon(item, (px / 2.2f).toInt().coerceIn(48, 192))?.let { Art(it, false) }
+                    ?: repo.icon(item, (px / 2.2f).toInt().coerceIn(48, 192), pack)?.let { Art(it, false) }
             }.getOrNull()
         }
     }
