@@ -31,7 +31,7 @@ umask 077
 cd "$(dirname "$0")/.."
 
 REPO="Lin8x/FluidTV-Launcher"
-UID_NAME="FluidTV Releases"
+UID_NAME="FluidTV Launcher Releases"
 UID_EMAIL="${FLUIDTV_RELEASE_EMAIL:-}"
 ALIAS="fluidtv"
 BACKUP_DIR="$HOME/Lin8x-signing-backup/fluidtv"
