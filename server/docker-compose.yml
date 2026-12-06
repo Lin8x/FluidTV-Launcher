@@ -4,7 +4,7 @@ services:
   fluidtv:
     # Released images are signed (scripts/verify.sh --image ...). To build it yourself instead,
     # replace the image line with: build: .
-    image: ghcr.io/lin8x/fluidtv-launcher:0.2.2
+    image: ghcr.io/lin8x/fluidtv-launcher:0.2.3
     container_name: fluidtv-server
     restart: unless-stopped
     # Host networking lets TVs find the server by itself (mDNS). Without it, remove this line,
