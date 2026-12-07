@@ -75,3 +75,52 @@ class BackupRulesTest {
         assertEquals(30, BackupRules.keepCount("Last 30")); assertEquals(5, BackupRules.keepCount("Last 5"))
     }
 }
+
+class FocusTintTest {
+    @Test fun followsOnlyMovesTheUserMakes() {
+        val f = io.github.lin8x.fluidtv.data.FocusTint()
+        f.tile(true, 1000); assertFalse("focus restored by itself must not tint", f.follows)
+        f.key(2000); f.tile(true, 2050); assertTrue(f.follows)
+    }
+
+    @Test fun leavingTilesComingBackOrAMenuReturnsToTheWallpaper() {
+        val f = io.github.lin8x.fluidtv.data.FocusTint()
+        f.key(10); f.tile(true, 20); assertTrue(f.follows)
+        f.tile(false, 30); assertFalse("focus left the tiles", f.follows)
+        f.key(40); f.tile(true, 50); f.layerOpened(); assertFalse("a menu opened", f.follows)
+        f.key(60); f.tile(true, 70); f.resumed(); assertFalse("back from an app", f.follows)
+        f.tile(true, 80); assertFalse("focus restored after resume", f.follows)
+        f.key(5000); f.tile(true, 5100); assertTrue("the next move follows again", f.follows)
+    }
+}
+
+class SyncRulesTest {
+    private val R = io.github.lin8x.fluidtv.data.SyncRules
+    @Test fun liveNeedsAServer() {
+        assertEquals(R.LIVE, R.every("Live", server = true))
+        assertEquals(60_000L, R.every("Live", server = false))
+        assertEquals(60_000L, R.every("Every 10 seconds", server = false))
+        assertEquals(10_000L, R.every("Every 10 seconds", server = true))
+        assertEquals(86_400_000L, R.every("Once a day", server = false))
+        assertEquals(R.MANUAL, R.every("Only when I press Sync now", server = true))
+        R.CHOICES.forEach { assertTrue(it, R.every(it, true) == R.LIVE || R.every(it, true) == R.MANUAL || R.every(it, true) >= 10_000L) }
+    }
+    @Test fun backoffGrowsAndCaps() {
+        assertEquals(2_000L, R.backoff(0)); assertEquals(4_000L, R.backoff(1)); assertEquals(60_000L, R.backoff(10))
+    }
+}
+
+class LinkTest {
+    private val L = io.github.lin8x.fluidtv.feature.Link
+    @Test fun matchCodeIsTheSameAsTheServers() {
+        // Same vectors as the server's tests (SHA-256 of "fluidtv-match:<fp>:<secret>").
+        assertEquals("482405", L.matchCode("fp1", "s1"))
+        assertEquals("850428", L.matchCode("35f71033", "abc"))
+    }
+    @Test fun readsAPairingLink() {
+        val i = L.parse("fluidtv://pair?v=1&a=https%3A%2F%2F192.168.1.20%3A8686&a=https%3A%2F%2Ffluidtv.example.com%3A8686&c=381466&f=35F7AB&s=abc&n=Den+server")!!
+        assertEquals(listOf("https://192.168.1.20:8686", "https://fluidtv.example.com:8686"), i.addresses)
+        assertEquals("381466", i.code); assertEquals("35f7ab", i.fp); assertEquals("abc", i.secret); assertEquals("Den server", i.name)
+        assertNull(L.parse("https://example.com/pair?c=1"))
+    }
+}

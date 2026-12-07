@@ -95,6 +95,7 @@ class MainActivity : ComponentActivity() {
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         if (!ctl.ready) return true
         ctl.userActive()
+        if (e.action == KeyEvent.ACTION_DOWN) ctl.tint.key(SystemClock.uptimeMillis())
         when (e.keyCode) {
             KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> {
                 // Hold Back 3 s: panic shortcut to the decoy home (if turned on). Short press: normal Back.

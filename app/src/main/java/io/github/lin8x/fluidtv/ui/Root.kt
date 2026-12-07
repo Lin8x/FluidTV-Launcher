@@ -64,7 +64,9 @@ fun FluidRoot(ctl: Ctl) {
     // Only "Match the app" accent depends on the focused tile. Reading ctl.cur here otherwise would
     // rebuild the theme, and so every tile and text, on each press of the D-pad.
     val matchOn = ctl.S["acc"].i(0) == io.github.lin8x.fluidtv.data.ACC_MATCH
-    val look = rememberLook(ctl, if (matchOn) ctl.item(ctl.cur)?.let { itemColors(ctl, it).second } else null)
+    // Settles first (80 ms), so holding the D-pad across a row rebuilds the theme once, not per tile.
+    val matchId = if (matchOn && ctl.tintOn) settledCur(ctl) else null
+    val look = rememberLook(ctl, matchId?.let { ctl.item(it) }?.let { itemColors(ctl, it).second })
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner) {
         val obs = LifecycleEventObserver { _, e ->
@@ -183,9 +185,12 @@ fun NoteIcon(n: io.github.lin8x.fluidtv.feature.Note, size: Int) {
 /** The background, coloured from the focused app. Its own scope, so moving focus only redraws this. */
 @Composable
 private fun WallLayer(ctl: Ctl, look: Look) {
-    val (c1, c2) = itemColors(ctl, ctl.item(settledCur(ctl)))
+    val sid = settledCur(ctl)
+    val (c1, c2) = itemColors(ctl, ctl.item(sid))
     val (a, b) = when {
         ctl.peek -> lerp(Color.Black, look.acc, .35f) to Color.Black
+        // Not moving between tiles (back from an app, a menu open, focus in the top bar): your theme.
+        !ctl.tintOn -> lerp(Color.Black, look.acc, .45f) to lerp(Color.Black, look.acc, .15f)
         ctl.curWidget != null -> lerp(Color.Black, look.acc, .55f) to lerp(Color.Black, look.acc, .2f)
         look.glowBg -> look.acc to lerp(Color.Black, look.acc, .4f)
         else -> c2 to c1
@@ -202,6 +207,6 @@ private fun WallLayer(ctl: Ctl, look: Look) {
 fun settledCur(ctl: Ctl): String? {
     var shown by remember { mutableStateOf(ctl.cur) }
     val cur = ctl.cur
-    LaunchedEffect(cur) { if (shown != null && cur != shown) kotlinx.coroutines.delay(150); shown = cur }
+    LaunchedEffect(cur) { if (shown != null && cur != shown) kotlinx.coroutines.delay(80); shown = cur }
     return shown
 }

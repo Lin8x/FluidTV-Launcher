@@ -135,7 +135,7 @@ fun defS(): JsonObject = jo(
         "photo" to "Off", "vpn" to "Top bar"),
     "wOrder" to listOf("profile", "bt", "weather", "network", "playing", "cal", "system", "pc", "backup", "photo", "notif", "clock", "vpn"),
     "wPos" to "After favourites", "wArea" to "Right", "h24" to 0, "unit" to "°F",
-    "anim" to "Fluid", "openAnim" to "Grow from tile", "fx" to "Lift", "parallax" to 1, "saver" to "10 min",
+    "anim" to "Auto", "openAnim" to "Grow from tile", "fx" to "Lift", "parallax" to 1, "saver" to "10 min",
     "auto" to null, "skip" to 1, "hidden" to emptyList<String>(), "ov" to emptyMap<String, Any>(),
     "pins" to emptyList<String>(), "bgKeep" to emptyList<String>(),
     "dnd" to 0, "pops" to 1, "nPhone" to 1, "nApps" to 1, "nSys" to 1, "hideNotif" to 0, "incog" to 1, "clearExit" to 0,

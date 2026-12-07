@@ -66,3 +66,54 @@ object BackupRules {
 
     fun keepCount(setting: String) = when (setting) { "Last 5" -> 5; "Forever" -> Int.MAX_VALUE; else -> 30 }
 }
+
+/**
+ * When the background and the "Match the app" accent follow the focused tile. They follow it only
+ * while you move between tiles; coming back from an app, opening a menu, or focus leaving the tiles
+ * (top bar, widgets) returns them to your wallpaper and theme.
+ */
+class FocusTint {
+    var follows = false; private set
+    private var lastKeyAt = Long.MIN_VALUE / 2
+
+    /** A remote key was pressed at [t] (ms). */
+    fun key(t: Long) { lastKeyAt = t }
+
+    /** A tile gained (true) or lost (false) focus at [t]. Only a move the user just made counts. */
+    fun tile(focused: Boolean, t: Long) {
+        follows = if (focused) t - lastKeyAt <= USER_MS else false
+    }
+
+    /** Back from another app: focus comes back by itself, so show the wallpaper until the next move. */
+    fun resumed() { follows = false; lastKeyAt = Long.MIN_VALUE / 2 }
+
+    /** A menu or panel opened over the home screen. */
+    fun layerOpened() { follows = false }
+
+    companion object { const val USER_MS = 400L }
+}
+
+/** How often TVs sync (Settings › TVs and sync › How often to sync). */
+object SyncRules {
+    const val LIVE = 0L
+    const val MANUAL = -1L
+    val CHOICES = listOf("Live", "Every 10 seconds", "Every minute", "Every 5 minutes", "Every 15 minutes", "Every 30 minutes", "Every hour", "Once a day", "Only when I press Sync now")
+
+    /**
+     * Milliseconds between syncs, [LIVE] (one long-polling connection to the server) or [MANUAL].
+     * Without a server only backup places are left, and checking them more than once a minute
+     * would just burn the box's network, so faster choices become every minute.
+     */
+    fun every(choice: String, server: Boolean): Long {
+        val ms = when (choice) {
+            "Live" -> LIVE; "Every 10 seconds" -> 10_000L; "Every minute" -> 60_000L; "Every 5 minutes" -> 300_000L
+            "Every 15 minutes" -> 900_000L; "Every 30 minutes" -> 1_800_000L; "Every hour" -> 3_600_000L
+            "Once a day" -> 86_400_000L; "Only when I press Sync now" -> MANUAL; else -> LIVE
+        }
+        if (ms == MANUAL) return MANUAL
+        return if (server) ms else maxOf(ms, 60_000L).let { if (ms == LIVE) 60_000L else it }
+    }
+
+    /** Waiting after failures: 2 s, 4 s, 8 s… up to a minute, so an offline server costs nothing. */
+    fun backoff(fails: Int): Long = minOf(60_000L, 2_000L shl minOf(fails, 5))
+}

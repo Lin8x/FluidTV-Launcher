@@ -101,6 +101,10 @@ class Ctl(val ctx: Context, val repo: AppRepo, private val store: Store) {
     private var undo: Pair<() -> Unit, Long>? = null
     var mv by mutableStateOf<Move?>(null)
     var peek by mutableStateOf(false)
+    /** Whether the background and "Match the app" accent follow the focused tile right now (see FocusTint). */
+    val tint = io.github.lin8x.fluidtv.data.FocusTint()
+    var tintOn by mutableStateOf(false)
+    fun tintTile(focused: Boolean) { tint.tile(focused, SystemClock.uptimeMillis()); tintOn = tint.follows }
     var cur by mutableStateOf<String?>(null)          // focused item (drives the hero and ambient colour)
     var curWidget by mutableStateOf<String?>(null)    // focused widget, if any
     var focusBounds: Rect? = null                     // where the focused tile is, for opening animations
@@ -110,6 +114,12 @@ class Ctl(val ctx: Context, val repo: AppRepo, private val store: Store) {
     var refocus by mutableStateOf(0)                  // bump to make the top root restore its focus
     var activity: Activity? = null
     /** Lite mode "Auto" turns on with about 1 GB of RAM or less. */
+    /** 2 GB boxes like the onn 4K: full looks, calmer motion ("Smooth") by default. */
+    val smallRam: Boolean by lazy {
+        val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        val mi = android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+        mi.totalMem < 2_300_000_000L
+    }
     val lowRam: Boolean by lazy {
         val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
         val mi = android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
@@ -141,6 +151,11 @@ class Ctl(val ctx: Context, val repo: AppRepo, private val store: Store) {
     fun start(initial: AppState) {
         profiles.clear(); profiles.addAll(initial.profiles); d = initial.d; onboarded = initial.onboarded
         pid = D("defProf").s("me").takeIf { id -> profiles.any { it.id == id && !it.hidden } } ?: profiles.first { !it.hidden }.id
+        // 0.2.4: "Fluid" was simply the old default; let it follow the box (Smooth on 2 GB and less).
+        if (d["m"]?.obj()?.get("anim") == null) {
+            profiles.indices.forEach { i -> if (profiles[i].s["anim"].s() == "Fluid") profiles[i] = profiles[i].copy(s = profiles[i].s.with("anim", js("Auto"))) }
+            d = d.with(listOf("m", "anim"), js(1))
+        }
         ready = true
         launcher = { openItem(it) }
         syncExtras()
@@ -339,7 +354,7 @@ class Ctl(val ctx: Context, val repo: AppRepo, private val store: Store) {
     fun undoable(msg: String, fn: () -> Unit) { undo = fn to SystemClock.uptimeMillis(); toast("$msg · Press Back within 5 seconds to undo") }
 
     // ---------- layers ----------
-    fun push(t: String, vararg args: Pair<String, Any?>): Layer = Layer(t, args.toMap()).also { layers.add(it) }
+    fun push(t: String, vararg args: Pair<String, Any?>): Layer = Layer(t, args.toMap()).also { layers.add(it); tint.layerOpened(); tintOn = false }
     fun pop() { if (layers.isNotEmpty()) { val l = layers.removeAt(layers.lastIndex); (l.d["onpop"] as? () -> Unit)?.invoke() }; refocus++ }
     fun clearL() { layers.clear(); refocus++ }
     fun top(): Layer? = layers.lastOrNull()
@@ -503,6 +518,7 @@ class Ctl(val ctx: Context, val repo: AppRepo, private val store: Store) {
     fun onScreenOff() { screenWasOff = true }
 
     fun onResume() {
+        tint.resumed(); tintOn = false
         if (!ready) return
         if (screenWasOff && D("lockAfter").s() == "Sleep" && hasPin() && P0.lock && !locked()) lockNow()
         screenWasOff = false

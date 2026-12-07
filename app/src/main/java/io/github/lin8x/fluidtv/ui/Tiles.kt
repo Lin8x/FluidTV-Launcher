@@ -164,6 +164,8 @@ fun Tile(
     val f = focused && !isStatic
     val dur = look.durMs
     val spec = if (dur == 0) snap() else if (look.anim == "Fluid") spring(dampingRatio = .7f, stiffness = 900f) else tween<Float>(dur)
+    // Smooth: shadows only under the focused tile, drawn small (Mali GPUs on 2 GB boxes pay a lot for many soft shadows).
+    val lightShadows = look.smooth
     val targetScale = if (!f) 1f else when (look.fx) { "Lift" -> 1.14f; "Glow" -> 1.08f; "Shine" -> 1.12f; "Tilt" -> 1.08f; "Pop" -> 1.22f; "Spotlight" -> 1.1f; else -> 1f }
     val scale by animateFloatAsState(if (moving) 1.1f else targetScale, spec, label = "s")
     val lift by animateFloatAsState(if (f && look.fx == "Underline") -6f else if (moving) -12f else 0f, spec, label = "l")
@@ -184,13 +186,14 @@ fun Tile(
             .then(
                 if (isStatic) Modifier
                 else Modifier.tv(key, onClick ?: { ctl.openItem(it) }, onMenu ?: { ctl.push("imenu", "i" to id, "ci" to ci); Unit }, onLR, def,
-                    { fo -> focused = fo; if (fo) { ctl.cur = id; ctl.curWidget = null }; onFocus?.invoke(fo) }, trackBounds = true)
+                    { fo -> focused = fo; if (fo) { ctl.cur = id; ctl.curWidget = null }; ctl.tintTile(fo); onFocus?.invoke(fo) }, trackBounds = true)
             )
         // Spotlight dims everything around the focused tile.
         if (f && look.fx == "Spotlight") m = m.drawBehind { drawRect(Color(0x66000000), Offset(-4000f, -4000f), Size(8000f, 8000f)) }
         // Shadows
         m = when {
             look.shadow == "None" -> m
+            lightShadows -> if (f) m.shadow(10.dp, shape) else m
             look.shadow == "Hard" -> m.drawBehind { translateShadow(shape, 6f, 6f, Color(0xAA000000)) }
             look.shadow == "Long" -> m.drawBehind { for (k in 1..5) translateShadow(shape, k * 3f, k * 3f, Color(0x14000000)) }
             look.shadow == "Glow" -> m.shadow(if (f) 22.dp else 12.dp, shape, ambientColor = look.acc, spotColor = look.acc)

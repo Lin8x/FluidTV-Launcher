@@ -180,9 +180,9 @@ fun EmptyHome(m: Modifier) {
 private fun BoxScope.HeroBack() {
     val ctl = LocalCtl.current; val look = LocalLook.current
     val it = ctl.item(settledCur(ctl))
-    val (c1, c2) = itemColors(ctl, it)
-    val ca = androidx.compose.animation.animateColorAsState(c1, tween(look.durMs), label = "h1")
-    val cb = androidx.compose.animation.animateColorAsState(c2, tween(look.durMs), label = "h2")
+    val (c1, c2) = if (ctl.tintOn) itemColors(ctl, it) else lerp(look.tbg, look.acc, .35f) to lerp(look.tbg, look.acc, .15f)
+    val ca = androidx.compose.animation.animateColorAsState(c1, tween(if (look.durMs == 0) 0 else 150), label = "h1")
+    val cb = androidx.compose.animation.animateColorAsState(c2, tween(if (look.durMs == 0) 0 else 150), label = "h2")
     Box(Modifier.matchParentSize().graphicsLayer().drawBehind {
         drawRect(Brush.linearGradient(listOf(ca.value.copy(alpha = .9f), cb.value.copy(alpha = .55f), Color.Transparent)))
     })
@@ -273,8 +273,8 @@ fun Pill(text: String, key: String, cur: Boolean = false, onClick: () -> Unit) {
 @Composable
 private fun PBackdrop() {
     val ctl = LocalCtl.current; val look = LocalLook.current
-    val it = ctl.item(ctl.cur)
-    val (c1, c2) = itemColors(ctl, it)
+    val it = ctl.item(settledCur(ctl))
+    val (c1, c2) = if (ctl.tintOn) itemColors(ctl, it) else lerp(look.tbg, look.acc, .5f) to lerp(look.tbg, look.acc, .2f)
     Box(Modifier.fillMaxSize().alpha(.55f).background(Brush.linearGradient(listOf(lerp(look.tbg, c1, .85f), lerp(look.tbg, c2, .55f)))))
     it?.let { x -> tileLook(ctl, look, x).img }?.let { UserImage(it, Modifier.fillMaxSize().alpha(.55f)) }
 }

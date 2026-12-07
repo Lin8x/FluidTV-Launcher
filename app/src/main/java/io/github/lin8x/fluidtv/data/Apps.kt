@@ -81,7 +81,30 @@ class AppRepo(private val ctx: Context) {
 
     fun setExtras(list: List<Item>) { extras = list; publish(_items.value.values.filter { it.src == "android" }) }
 
-    fun reload() { scope.launch { publish(queryApps()); _loaded.value = true } }
+    fun reload() { scope.launch { val apps = queryApps(); publish(apps); _loaded.value = true; precomputeColors(apps) } }
+
+    private val colorFile = java.io.File(ctx.filesDir, "app-colors.txt")
+
+    /**
+     * Each app's colours, worked out once in the background from its banner or icon and kept on disk,
+     * so moving focus never samples an image. Lines: "id c1 c2".
+     */
+    private suspend fun precomputeColors(apps: List<Item>) {
+        if (colors.isEmpty()) runCatching {
+            val saved = colorFile.readLines().mapNotNull { l -> l.split(' ').takeIf { it.size == 3 }?.let { (id, a, b) -> id to (a.toLong() to b.toLong()) } }.toMap()
+            kotlinx.coroutines.withContext(Dispatchers.Main) { colors.putAll(saved.filterKeys { k -> apps.any { it.id == k } }) }
+        }
+        val todo = apps.filter { it.pkg != null && it.id !in colors }
+        if (todo.isEmpty()) return
+        val found = HashMap<String, Pair<Long, Long>>()
+        todo.forEach { it ->
+            val d = runCatching { pm.getActivityBanner(ComponentName(it.pkg!!, it.cls!!)) ?: pm.getApplicationBanner(it.pkg) }.getOrNull()
+                ?: runCatching { pm.getActivityIcon(ComponentName(it.pkg!!, it.cls!!)) }.getOrNull() ?: return@forEach
+            runCatching { sample(render(d, 48, 48).asAndroidBitmap()) }.getOrNull()?.let { c -> found[it.id] = c }
+        }
+        kotlinx.coroutines.withContext(Dispatchers.Main) { colors.putAll(found) }
+        runCatching { colorFile.writeText(colors.entries.joinToString("\n") { (k, v) -> "$k ${v.first} ${v.second}" }) }
+    }
 
     private fun publish(apps: List<Item>) {
         _items.value = LinkedHashMap<String, Item>().apply {

@@ -170,7 +170,7 @@ object SettingsModel {
         }),
         Sec("Motion", "pulse", sum = { c -> "${c.str("anim")} · ${c.str("fx")}" }, rows = { _ ->
             listOf(
-                Cy("anim", "Animation style", listOf("Fluid", "Snappy", "Off"), h = "Fluid has a gentle spring. Snappy is quick and direct."),
+                Cy("anim", "Animation style", listOf("Auto", "Fluid", "Smooth", "Snappy", "Off"), h = "Auto is Smooth on boxes with 2 GB of memory or less, Fluid otherwise. Fluid has a gentle spring, Smooth keeps motion short and light, Snappy is quick and direct."),
                 Cy("openAnim", "Opening apps", listOf("Grow from tile", "Zoom from tile", "Fade", "Slide up", "Android default", "None"),
                     h = "How an app appears when you open it. Android lets the home screen choose this for every app it opens. Android default uses each app's own animation."),
                 Ac("Try it", "tryopen"),

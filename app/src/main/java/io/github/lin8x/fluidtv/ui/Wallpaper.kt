@@ -108,8 +108,8 @@ fun Wallpaper(bg: JsonObject, a: Color, b: Color, modifier: Modifier = Modifier,
     val type = bg["type"].s("Ambient")
     // Colours and the animation clock are State objects read only while drawing, so a colour change or
     // an animation frame redraws the background without recomposing it.
-    val ca = animateColorAsState(a, tween(look.durMs), label = "a")
-    val cb = animateColorAsState(b, tween(look.durMs), label = "b")
+    val ca = animateColorAsState(a, tween(if (look.durMs == 0) 0 else 150), label = "a")
+    val cb = animateColorAsState(b, tween(if (look.durMs == 0) 0 else 150), label = "b")
     val animName = bg["anim"].s("None")
     val fx = bg["fx"].s("None")
     // Only run the clock when something on screen moves with it.
@@ -125,7 +125,8 @@ fun Wallpaper(bg: JsonObject, a: Color, b: Color, modifier: Modifier = Modifier,
     Box(modifier.fillMaxSize().graphicsLayer().background(look.tbg)) {
         // Base layer (blurred and saturated like the mockup's .wb)
         val baseMod = Modifier.fillMaxSize()
-            .then(if (blur > 0 && Build.VERSION.SDK_INT >= 31) Modifier.blur((blur * .75f).dp) else Modifier)
+            // RenderEffect blur is slow on Android 12's Mali drivers and in Smooth mode: skip it there.
+            .then(if (blur > 0 && Build.VERSION.SDK_INT >= 33 && !look.smooth) Modifier.blur((blur * .75f).dp) else Modifier)
             .then(if (sat != 100 && Build.VERSION.SDK_INT >= 31) Modifier.graphicsLayer {
                 renderEffect = android.graphics.RenderEffect.createColorFilterEffect(
                     android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(sat / 100f) })).asComposeRenderEffect()

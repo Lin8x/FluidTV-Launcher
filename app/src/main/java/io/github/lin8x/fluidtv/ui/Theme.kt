@@ -49,8 +49,10 @@ data class Look(
     val pbStyle: String, val pbPos: String, val pbH: Int, val pbCol: String, val pbTrack: Boolean, val pbPct: Boolean,
     val glowBg: Boolean, val match: Boolean,
 ) {
-    val durMs: Int get() = when (anim) { "Snappy" -> 110; "Off" -> 0; else -> 200 }
-    val dur2Ms: Int get() = when (anim) { "Snappy" -> 140; "Off" -> 0; else -> 280 }
+    val durMs: Int get() = when (anim) { "Snappy" -> 110; "Smooth" -> 120; "Off" -> 0; else -> 200 }
+    val dur2Ms: Int get() = when (anim) { "Snappy" -> 140; "Smooth" -> 160; "Off" -> 0; else -> 280 }
+    /** Minimal motion for 2 GB boxes: short tweens, no spring, lighter shadows; same look. */
+    val smooth: Boolean get() = anim == "Smooth" || lite
     fun mix(a: Color, b: Color, t: Float) = lerp(a, b, t)
 }
 
@@ -60,7 +62,7 @@ fun themeDark(s: JsonObject): Boolean = when (s.at("theme").s("Dark")) {
     else -> true
 }
 
-fun buildLook(s: JsonObject, matchColor: Color?, lowRam: Boolean): Look {
+fun buildLook(s: JsonObject, matchColor: Color?, lowRam: Boolean, smallRam: Boolean = lowRam): Look {
     val dark = themeDark(s)
     val accIx = s.at("acc").i(0)
     val acc = if (accIx == ACC_MATCH) (matchColor ?: Color(ACCENTS[0].dark)) else Color(ACCENTS.getOrElse(accIx) { ACCENTS[0] }.let { if (dark) it.dark else it.light })
@@ -85,7 +87,11 @@ fun buildLook(s: JsonObject, matchColor: Color?, lowRam: Boolean): Look {
         gloss = s.at("e.gloss").s("None"), duo = s.at("e.duo").s("Off"), grain = s.at("e.grain").b(),
         reflect = s.at("e.reflect").b(), rstr = s.at("e.rstr").i(40), inner = s.at("e.inner").b(),
         sat = s.at("e.sat").i(100), bri = s.at("e.bri").i(100),
-        anim = if (lite && s.at("anim").s() == "Fluid") "Snappy" else s.at("anim").s("Fluid"), lite = lite,
+        anim = when (val a = s.at("anim").s("Auto")) {
+            "Auto" -> if (lite) "Snappy" else if (smallRam) "Smooth" else "Fluid"
+            "Fluid" -> if (lite) "Snappy" else "Fluid"
+            else -> a
+        }, lite = lite,
         rowt_ = s.at("rowt").b(), bars = s.at("bars").s("Continue row only"),
         pbStyle = s.at("pb.style").s("Line"), pbPos = s.at("pb.pos").s("Inside bottom"), pbH = s.at("pb.h").i(3),
         pbCol = s.at("pb.col").s("Accent"), pbTrack = s.at("pb.track").b(), pbPct = s.at("pb.pct").b(),
@@ -105,6 +111,6 @@ fun ProvideLook(look: Look, content: @Composable () -> Unit) =
 @Composable
 fun rememberLook(ctl: Ctl, match: Color?): Look {
     val s = ctl.S
-    return remember(s, match, ctl.lowRam) { buildLook(s, match, ctl.lowRam) }
+    return remember(s, match, ctl.lowRam) { buildLook(s, match, ctl.lowRam, ctl.smallRam) }
 }
 
