@@ -156,8 +156,9 @@ func register(w http.ResponseWriter, r *http.Request) {
 // ---------------------------------------------------------------- pairing
 
 // A pairing session: a one-time 6-digit code, good for 10 minutes, and a random secret that only
-// travels in the QR code. Both sides show the same 6-digit match code, derived from the server's
-// certificate fingerprint and that secret, so you can see nobody is in between.
+// travels in the QR code. Both sides show the same 6-digit match code, derived from the
+// certificate fingerprint each side sees and the code, so you can see nobody is in between: a
+// device in the middle would show its own certificate, and so a different match code.
 type pairSession struct {
 	Code    string `json:"code"`
 	Secret  string `json:"secret"`
@@ -205,9 +206,9 @@ func usePairCode(c string) bool {
 	return time.Now().UnixMilli() <= p.Expires
 }
 
-// matchCode: the 6 digits both sides show. SHA-256 of "fluidtv-match:<fingerprint>:<secret>".
-func matchCode(fp, secret string) string {
-	h := sha256.Sum256([]byte("fluidtv-match:" + fp + ":" + secret))
+// matchCode: the 6 digits both sides show. SHA-256 of "fluidtv-match:<fingerprint>:<code>".
+func matchCode(fp, code string) string {
+	h := sha256.Sum256([]byte("fluidtv-match:" + fp + ":" + code))
 	return fmt.Sprintf("%06d", binary.BigEndian.Uint32(h[:4])%1000000)
 }
 
@@ -230,7 +231,7 @@ func pairLink(p pairSession) string {
 func pairInfo(p pairSession) map[string]any {
 	m := map[string]any{"code": p.Code, "link": pairLink(p), "expires": p.Expires, "addresses": pairAddr, "fingerprint": certFP}
 	if certFP != "" {
-		m["match"] = matchCode(certFP, p.Secret)
+		m["match"] = matchCode(certFP, p.Code)
 	}
 	return m
 }

@@ -47,7 +47,7 @@ func TestPairingIsOneTimeAndLinksADevice(t *testing.T) {
 	}
 }
 
-func TestMatchCodeDependsOnFingerprintAndSecret(t *testing.T) {
+func TestMatchCodeDependsOnFingerprintAndCode(t *testing.T) {
 	a, b := matchCode("fp1", "s1"), matchCode("fp2", "s1")
 	if len(a) != 6 || a == b || matchCode("fp1", "s1") != a || matchCode("fp1", "s2") == a {
 		t.Fatalf("match codes: %s %s", a, b)

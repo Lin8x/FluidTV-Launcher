@@ -671,8 +671,12 @@ func serve(args []string) int {
 		addr = pairAddr[0]
 	}
 	p := newPair()
+	match := ""
+	if certFP != "" {
+		match = matchCode(certFP, p.Code)
+	}
 	slog.Info(fmt.Sprintf("FluidTV server listening on %s · pair code %s", addr, p.Code),
-		"version", version, "port", cfg.Port, "data", dataDir, "tls", scheme == "https", "fingerprint", shortFP(certFP))
+		"match", match, "version", version, "port", cfg.Port, "data", dataDir, "tls", scheme == "https", "fingerprint", shortFP(certFP))
 	slog.Info("To link a device: open FluidTV › Settings › Devices and linking › Link a device, or run: fluidtv-server pair",
 		"addresses", strings.Join(pairAddr, " "), "server_code", code)
 

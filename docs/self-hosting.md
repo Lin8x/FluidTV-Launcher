@@ -138,7 +138,8 @@ Each TV, phone and PC links once and gets its own long-lived key; you can remove
   The code works once, for 10 minutes. `fluidtv-server pair` prints one in your terminal.
 - **Type it in:** address, the one-time code, and optionally the fingerprint.
 - **Check the code:** both screens show a 6-digit match code made from the certificate fingerprint
-  and a secret only the QR carries. If they match, nobody is in between.
+  each side sees and the pairing code (the server's log and `fluidtv-server pair` show it). If they
+  match, nobody is in between.
 
 Linked devices reconnect by themselves. Live sync is one quiet open connection (long-polling,
 up to 55 seconds per request), not constant polling; changes made offline are queued and sent
