@@ -60,6 +60,9 @@ class BackupRulesTest {
         assertFalse(BackupRules.due("Daily", t0, t0 + DAY / 2)); assertTrue(BackupRules.due("Daily", t0, t0 + DAY))
         assertFalse(BackupRules.due("Weekly", t0, t0 + 6 * DAY)); assertTrue(BackupRules.due("Weekly", t0, t0 + 7 * DAY))
         assertFalse(BackupRules.due("Off", 0, t0)); assertFalse(BackupRules.due("Every change", 0, t0))
+        assertTrue(BackupRules.due("Every 15 minutes", t0, t0 + 15 * 60_000L)); assertFalse(BackupRules.due("Every 6 hours", t0, t0 + 5 * 3_600_000L))
+        // Nothing changed since the last backup: skip it, however long ago that was.
+        assertFalse(BackupRules.due("Every hour", t0, t0 + DAY, changed = t0 - 1)); assertTrue(BackupRules.due("Every hour", t0, t0 + DAY, changed = t0 + 5))
     }
 
     @Test fun missedRunsAreCaughtUpOnce() {

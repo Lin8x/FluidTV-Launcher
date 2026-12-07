@@ -49,14 +49,20 @@ object UpdateRules {
 
 /** Backup schedule and retention. */
 object BackupRules {
-    fun interval(how: String): Long = when (how) { "Daily" -> UpdateRules.DAY; "Weekly" -> 7 * UpdateRules.DAY; else -> 0L }
+    val CHOICES = listOf("Every change", "Every 15 minutes", "Every hour", "Every 6 hours", "Daily", "Weekly", "Off")
+
+    fun interval(how: String): Long = when (how) {
+        "Every 15 minutes" -> 15 * 60_000L; "Every hour" -> 3_600_000L; "Every 6 hours" -> 6 * 3_600_000L
+        "Daily" -> UpdateRules.DAY; "Weekly" -> 7 * UpdateRules.DAY; else -> 0L
+    }
 
     /**
      * Is a scheduled backup due? A missed run (the TV was off) is caught up with one backup,
-     * not one per missed day.
+     * not one per missed day. Nothing changed since the last backup ([changed] <= [last]): skip it.
      */
-    fun due(how: String, last: Long, now: Long): Boolean {
+    fun due(how: String, last: Long, now: Long, changed: Long = Long.MAX_VALUE): Boolean {
         val every = interval(how); if (every == 0L) return false
+        if (last > 0 && changed <= last) return false
         return last <= 0 || now - last >= every || now < last
     }
 
@@ -97,7 +103,7 @@ class FocusTint {
 object SyncRules {
     const val LIVE = 0L
     const val MANUAL = -1L
-    val CHOICES = listOf("Live", "Every 10 seconds", "Every minute", "Every 5 minutes", "Every 15 minutes", "Every 30 minutes", "Every hour", "Once a day", "Only when I press Sync now")
+    val CHOICES = listOf("Live (about 1 second)", "Every 10 seconds", "Every minute", "Every 5 minutes", "Every 15 minutes", "Every 30 minutes", "Every hour", "Once a day", "Only when I press Sync now")
 
     /**
      * Milliseconds between syncs, [LIVE] (one long-polling connection to the server) or [MANUAL].
@@ -106,7 +112,7 @@ object SyncRules {
      */
     fun every(choice: String, server: Boolean): Long {
         val ms = when (choice) {
-            "Live" -> LIVE; "Every 10 seconds" -> 10_000L; "Every minute" -> 60_000L; "Every 5 minutes" -> 300_000L
+            "Live", "Live (about 1 second)" -> LIVE; "Every 10 seconds" -> 10_000L; "Every minute" -> 60_000L; "Every 5 minutes" -> 300_000L
             "Every 15 minutes" -> 900_000L; "Every 30 minutes" -> 1_800_000L; "Every hour" -> 3_600_000L
             "Once a day" -> 86_400_000L; "Only when I press Sync now" -> MANUAL; else -> LIVE
         }

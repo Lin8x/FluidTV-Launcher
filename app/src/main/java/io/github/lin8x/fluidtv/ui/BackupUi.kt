@@ -146,15 +146,15 @@ fun Ctl.installBackupActs() {
     // Backups after changes, daily or weekly
     var due: kotlinx.coroutines.Job? = null
     changeHooks += { p, k, _ ->
-        if (D("backup").s() == "Every change" && k !in setOf("syncHist", "syncSeq", "syncTs", "bkLast", "bks", "recent", "wrong") && bkPlaces().any { it["on"].b() }) {
-            due?.cancel(); due = later(120_000) { bkNow() }
+        if (k !in setOf("syncHist", "syncSeq", "syncTs", "bkLast", "bks", "recent", "wrong", "bkChanged", "syncPending", "syncClock", "syncKeys")) {
+            d = kotlinx.serialization.json.JsonObject(d + ("bkChanged" to io.github.lin8x.fluidtv.data.js(System.currentTimeMillis())))
+            if (D("backup").s() == "Every change" && bkPlaces().any { it["on"].b() }) { due?.cancel(); due = later(120_000) { bkNow() } }
         }
     }
     scope.launch {
         while (true) {
-            kotlinx.coroutines.delay(60_000)   // first check soon after start-up, so a missed run is caught up
-            if (io.github.lin8x.fluidtv.data.BackupRules.due(D("backup").s(), D("bkLast").l(0), System.currentTimeMillis()) && bkPlaces().any { it["on"].b() }) bkNow()
-            kotlinx.coroutines.delay(3_540_000)
+            kotlinx.coroutines.delay(60_000)   // checked every minute, so a missed run is caught up soon after start-up
+            if (io.github.lin8x.fluidtv.data.BackupRules.due(D("backup").s(), D("bkLast").l(0), System.currentTimeMillis(), D("bkChanged").l(Long.MAX_VALUE)) && bkPlaces().any { it["on"].b() }) bkNow()
         }
     }
 }
