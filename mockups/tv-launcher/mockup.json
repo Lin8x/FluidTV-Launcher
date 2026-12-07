@@ -1,11 +1,11 @@
 {
   "name": "tv-launcher",
   "title": "FluidTV Launcher, the full mockup",
-  "artifact": "",
+  "artifact": "https://claude.ai/artifact/HkU8MJvsqNgWxo7W8fGAWS",
   "status": "approved",
   "approved": "2026-12-06",
-  "version": "0.2.3",
-  "commit": "410d1bd",
+  "version": "0.2.3 + v7.4",
+  "commit": "991d104",
   "sources": [
     "app/src/main/java/io/github/lin8x/fluidtv/ui/Home.kt",
     "app/src/main/java/io/github/lin8x/fluidtv/ui/Tiles.kt",
@@ -20,11 +20,27 @@
     "app/src/main/java/io/github/lin8x/fluidtv/ui/FilesScreen.kt",
     "app/src/main/java/io/github/lin8x/fluidtv/ui/Browser.kt",
     "app/src/main/java/io/github/lin8x/fluidtv/ui/SyncUi.kt",
-    "app/src/main/java/io/github/lin8x/fluidtv/ui/BackupUi.kt"
+    "app/src/main/java/io/github/lin8x/fluidtv/ui/BackupUi.kt",
+    "app/src/main/java/io/github/lin8x/fluidtv/ui/Linking.kt",
+    "app/src/main/java/io/github/lin8x/fluidtv/ui/Root.kt"
   ],
   "notes": [
     "The spec every TV screen up to 0.2.3 was built from (v6l: profile pictures included).",
     "Where the app differs on purpose, see docs/decisions.md.",
-    "No published artifact link: this mockup predates the artifact workflow. New screens get their own folder here with the artifact link."
+    "No published artifact link: this mockup predates the artifact workflow. New screens get their own folder here with the artifact link.",
+    "Docker command on the server how-to uses --network host (the mockup's -p example would offer Docker's internal address for pairing); docs/self-hosting.md explains the bridge-network variant."
+  ],
+  "versions": [
+    {
+      "version": "v6l",
+      "approved": "2026-12-06",
+      "covers": "Every TV screen up to 0.2.3, profile pictures included"
+    },
+    {
+      "version": "v7.4",
+      "approved": "2026-12-06",
+      "covers": "Devices and linking (linked devices, Link a device, Check the code), FluidTV server how-to, Steam Link and gaming PC, This TV and ADB help, sync and backup intervals, Nothing selected home view, onboarding address and server hints",
+      "note": "Approved by Dan: \"the up button in settings seems to skip a category but assuming that doesn't happen in the real app everything looks good\". The real app moves one row per press (scripts/ui-test.sh). The updated mockup files are committed separately."
+    }
   ]
 }
