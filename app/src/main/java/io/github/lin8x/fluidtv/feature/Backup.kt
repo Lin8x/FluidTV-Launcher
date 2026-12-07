@@ -159,7 +159,7 @@ class FileDest(private val dir: File) : Dest {
 class ServerDest(private val ctl: Ctl) : Dest {
     private fun req(path: String, method: String = "GET", body: ByteArray? = null): ByteArray {
         val base = ctl.D("server.url").s().trimEnd('/').ifEmpty { error("Connect your FluidTV server first") }
-        val c = URL("$base$path").openConnection() as HttpURLConnection
+        val c = Link.open(ctl, "$base$path")
         c.requestMethod = method; c.connectTimeout = 8000; c.readTimeout = 60_000
         c.setRequestProperty("Authorization", "Bearer " + ctl.D("server.token").s())
         if (body != null) { c.doOutput = true; c.setFixedLengthStreamingMode(body.size); c.outputStream.use { it.write(body) } }

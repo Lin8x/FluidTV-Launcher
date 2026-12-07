@@ -224,7 +224,9 @@ class Live(private val ctx: Context, private val ctl: Ctl) {
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
     fun get(url: String): String {
-        val c = Net.open(URL(url), ctl)
+        // The linked server's own certificate is pinned; everything else is ordinary HTTPS.
+        val srv = ctl.D("server.url").s()
+        val c = if (srv.isNotEmpty() && url.startsWith(srv)) Link.open(ctl, url) else Net.open(URL(url), ctl)
         c.connectTimeout = 10_000; c.readTimeout = 15_000
         c.setRequestProperty("User-Agent", "FluidTV")
         return c.inputStream.bufferedReader().use { it.readText() }.also { (c as? HttpURLConnection)?.disconnect() }

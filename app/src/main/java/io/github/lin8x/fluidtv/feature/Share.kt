@@ -25,7 +25,7 @@ import java.net.URLEncoder
 object Share {
     private fun conn(ctl: Ctl, path: String, method: String = "GET"): HttpURLConnection {
         val base = ctl.D("server.url").s().trimEnd('/')
-        return (URL("$base$path").openConnection() as HttpURLConnection).apply {
+        return Link.open(ctl, "$base$path").apply {
             requestMethod = method; connectTimeout = 6000; readTimeout = 120_000
             setRequestProperty("Authorization", "Bearer " + ctl.D("server.token").s())
         }

@@ -44,7 +44,7 @@ class FluidApp : Application() {
                         val tok = ctl.D("server.token").let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }.orEmpty()
                         if (base.isNotEmpty()) kotlin.concurrent.thread {
                             runCatching {
-                                val c = java.net.URL("$base/api/crash").openConnection() as java.net.HttpURLConnection
+                                val c = io.github.lin8x.fluidtv.feature.Link.open(ctl, "$base/api/crash")
                                 c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 2000; c.setRequestProperty("Authorization", "Bearer $tok")
                                 c.outputStream.use { it.write(text.toByteArray()) }; c.responseCode
                             }

@@ -14,6 +14,7 @@ import io.github.lin8x.fluidtv.data.BackupFormat
 import io.github.lin8x.fluidtv.data.Cipher
 import io.github.lin8x.fluidtv.data.EncMode
 import io.github.lin8x.fluidtv.data.SyncLogic
+import io.github.lin8x.fluidtv.data.SyncRules
 import io.github.lin8x.fluidtv.data.b
 import io.github.lin8x.fluidtv.data.js
 import io.github.lin8x.fluidtv.data.l
@@ -28,6 +29,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -96,18 +98,45 @@ object Sync {
                 quietSet(ctl, "syncClock", js(ts))
                 setWriter(ctl, p, k, SyncLogic.Stamp(ts, me))
                 addHistory(ctl, e, old, local = true)
+                kick.trySend(Unit)
             }
         }
         job?.cancel()
         job = ctl.scope.launch {
-            var n = 0
+            // Live: changes go out as soon as they're made (pusher), and other TVs' changes arrive
+            // through one long-polling request held open by the server (puller): no constant polling.
+            launch {
+                for (k in kick) {
+                    delay(400) // a burst of changes goes out together
+                    if (ctl.D("syncMode").s() != "Off" && every(ctl) == SyncRules.LIVE) runCatching { push(ctl) }
+                }
+            }
+            var fails = 0; var n = 0; var lastPlaces = 0L
             while (isActive) {
-                delay(if (ctl.D("server.url").s().isNotEmpty() && ctl.D("syncVia").s() != "Backup places only") 3000 else 120_000)
-                if (ctl.D("syncMode").s() != "Off") runCatching { now(ctl, quiet = true) }
+                if (ctl.D("syncMode").s() == "Off") { delay(30_000); continue }
+                val ms = every(ctl)
+                val ok = when (ms) {
+                    SyncRules.MANUAL -> { delay(30_000); true }
+                    SyncRules.LIVE -> {
+                        // Backup places don't long-poll: check them every 2 minutes alongside.
+                        val places = System.currentTimeMillis() - lastPlaces > 120_000
+                        if (places) lastPlaces = System.currentTimeMillis()
+                        runCatching { now(ctl, quiet = true, waitS = 50, places = places) }.isSuccess
+                    }
+                    else -> { delay(ms); runCatching { now(ctl, quiet = true) }.isSuccess }
+                }
+                fails = if (ok) 0 else fails + 1
+                if (!ok) delay(SyncRules.backoff(fails))
                 if (++n % 20 == 0) runCatching { refreshTvs(ctl) }
             }
         }
     }
+
+    private val kick = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+    private val pushLock = kotlinx.coroutines.sync.Mutex()
+
+    /** The chosen interval, clamped for how this TV syncs. */
+    fun every(ctl: Ctl): Long = SyncRules.every(ctl.D("syncEvery").s("Live"), useServer(ctl))
 
     private fun addHistory(ctl: Ctl, e: JsonObject, old: JsonElement?, local: Boolean) {
         val h = (ctl.D("syncHist") as? JsonArray).orEmpty().toMutableList()
@@ -121,10 +150,10 @@ object Sync {
 
     private fun gid(ctl: Ctl) = Keys.id(Keys.group(ctl.ctx))
 
-    private fun http(ctl: Ctl, path: String, method: String = "GET", body: String? = null): String {
+    private fun http(ctl: Ctl, path: String, method: String = "GET", body: String? = null, readMs: Int = 15_000): String {
         val base = ctl.D("server.url").s().trimEnd('/').ifEmpty { error("No server") }
-        val c = URL("$base$path").openConnection() as HttpURLConnection
-        c.requestMethod = method; c.connectTimeout = 5000; c.readTimeout = 15_000
+        val c = Link.open(ctl, "$base$path")
+        c.requestMethod = method; c.connectTimeout = 5000; c.readTimeout = readMs
         c.setRequestProperty("Authorization", "Bearer " + ctl.D("server.token").s())
         c.setRequestProperty("Content-Type", "application/json")
         if (body != null) { c.doOutput = true; c.outputStream.use { it.write(body.toByteArray()) } }
@@ -140,9 +169,28 @@ object Sync {
     private fun useServer(ctl: Ctl) = ctl.D("server.url").s().isNotEmpty() && ctl.D("syncVia").s() != "Backup places only"
     private fun usePlaces(ctl: Ctl) = ctl.D("syncVia").s() != "Server only" && ctl.bkPlaces().any { it["on"].b() && it["type"].s() != "Fluid server" }
 
-    /** Push our changes, pull everyone else's. */
-    suspend fun now(ctl: Ctl, quiet: Boolean = false) {
+    /** Sends this TV's queued changes (kept on disk until they arrive, so going offline loses nothing). */
+    suspend fun push(ctl: Ctl) = pushLock.withLock {
         val out = pendingList(ctl)
+        if (out.isEmpty()) return@withLock
+        val tv = ctl.D("tvId").s()
+        withContext(Dispatchers.IO) {
+            if (useServer(ctl)) http(ctl, "/api/sync/${gid(ctl)}/log", "POST", js(mapOf("tv" to tv, "blobs" to out.map { seal(ctl, it) })).toString())
+            if (usePlaces(ctl)) {
+                val dest = Dests.of(ctl, ctl.bkPlaces().first { it["on"].b() && it["type"].s() != "Fluid server" })
+                val name = "sync-$tv.log"
+                val prev = runCatching { dest.get(name).decodeToString() }.getOrDefault("")
+                dest.put(name, (prev + out.joinToString("") { seal(ctl, it) + "\n" }).toByteArray())
+            }
+        }
+        // Everything we sent arrived: drop exactly those from the queue (new ones may have come in meanwhile).
+        val sent = out.map { it["ts"].l() to it["k"].s() }.toSet()
+        quietSet(ctl, "syncPending", JsonArray(pendingList(ctl).filter { (it["ts"].l() to it["k"].s()) !in sent }))
+    }
+
+    /** Push our changes, pull everyone else's. [waitS] > 0 holds the request until a change comes (live). */
+    suspend fun now(ctl: Ctl, quiet: Boolean = false, waitS: Int = 0, places: Boolean = true) {
+        push(ctl)
         val tv = ctl.D("tvId").s()
         val got = withContext(Dispatchers.IO) {
             val incoming = mutableListOf<JsonObject>()
@@ -150,20 +198,14 @@ object Sync {
                 val g = gid(ctl)
                 http(ctl, "/api/sync/$g/tv", "POST", js(mapOf("id" to tv, "name" to ctl.D("tvName").s(), "model" to Build.MODEL, "version" to BuildConfig.VERSION_NAME,
                     "own" to ctl.D("tvOwn").strs())).toString())
-                if (out.isNotEmpty()) http(ctl, "/api/sync/$g/log", "POST", js(mapOf("tv" to tv, "blobs" to out.map { seal(ctl, it) })).toString())
                 val after = ctl.D("syncSeq").l(0)
-                val r = JSON.parseToJsonElement(http(ctl, "/api/sync/$g/log?after=$after&not=$tv")).jsonObject
+                val r = JSON.parseToJsonElement(http(ctl, "/api/sync/$g/log?after=$after&not=$tv" + if (waitS > 0) "&wait=$waitS" else "", readMs = (waitS + 15) * 1000)).jsonObject
                 r["entries"]?.jsonArray?.forEach { x -> unseal(ctl, x.jsonObject["blob"]!!.jsonPrimitive.content)?.let { incoming += it } }
                 r["seq"]?.jsonPrimitive?.content?.toLongOrNull()?.let { s -> withContext(Dispatchers.Main) { applying = true; ctl.d = JsonObject(ctl.d + ("syncSeq" to js(s))); applying = false } }
             }
-            if (usePlaces(ctl)) {
-                val place = ctl.bkPlaces().first { it["on"].b() && it["type"].s() != "Fluid server" }
-                val dest = Dests.of(ctl, place)
+            if (places && usePlaces(ctl)) {
+                val dest = Dests.of(ctl, ctl.bkPlaces().first { it["on"].b() && it["type"].s() != "Fluid server" })
                 val name = "sync-$tv.log"
-                if (out.isNotEmpty()) {
-                    val prev = runCatching { dest.get(name).decodeToString() }.getOrDefault("")
-                    dest.put(name, (prev + out.joinToString("") { seal(ctl, it) + "\n" }).toByteArray())
-                }
                 dest.list().map { it.first }.filter { it.startsWith("sync-") && it != name }.forEach { f ->
                     val seen = ctl.D("syncTs.$f").l(0)
                     val lines = runCatching { dest.get(f).decodeToString().lines().filter { it.isNotBlank() } }.getOrDefault(emptyList())
@@ -173,9 +215,6 @@ object Sync {
             }
             incoming
         }
-        // Everything we sent arrived: drop exactly those from the queue (new ones may have come in meanwhile).
-        val sent = out.map { it["ts"].l() to it["k"].s() }.toSet()
-        quietSet(ctl, "syncPending", JsonArray(pendingList(ctl).filter { (it["ts"].l() to it["k"].s()) !in sent }))
         got.sortedBy { it["ts"].l() }.forEach { apply(ctl, it) }
         lastSync = System.currentTimeMillis()
         if (!quiet) ctl.toast("Synced" + if (got.isNotEmpty()) " · ${got.size} changes from your other TVs" else "")
