@@ -121,7 +121,7 @@ app/src/main/java/io/github/lin8x/fluidtv/
   feature/   live data, Tor (Orbot), VPN, backups and places, sync, phone remote, files, capture, updates
   service/   Accessibility (Home button), notification listener, screen recording
 app/src/test/ JVM unit tests
-server/      Go companion server, Dockerfile, docker-compose.yml
+server/      Go companion server, Dockerfile, compose.yaml, packaging
 design/      the HTML mockup the app is built from
 scripts/     dev and release scripts
 docs/        documentation and artwork

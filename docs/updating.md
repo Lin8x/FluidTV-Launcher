@@ -34,7 +34,7 @@ guessing.
 
 ## The server
 
-With Compose, from the folder with `docker-compose.yml`:
+With Compose, from the folder with `compose.yaml`:
 
 ```bash
 docker compose pull && docker compose up -d

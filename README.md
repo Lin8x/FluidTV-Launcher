@@ -188,45 +188,49 @@ home screen. **Settings › System › Home button › Take the Home button back
 
 ## Docker and self-hosting
 
-The FluidTV server is optional. It keeps your TVs' encrypted backups, syncs several TVs in about a
-second, shares a folder with your PC, and can fetch weather and updates for your TVs. It never sees
-anything unencrypted. Runs anywhere Docker does, amd64 and arm64 (a Raspberry Pi is plenty).
+The FluidTV server is optional. It keeps your TVs' encrypted backups, syncs several TVs live,
+keeps your phone and PCs linked while the TV is off, shares a folder with your PC, and can fetch
+weather and updates for your TVs. It never sees anything unencrypted. **Port 8686** (HTTPS and
+HTTP). Runs on Docker (amd64 and arm64; a Raspberry Pi is plenty), Linux, macOS and Windows.
 
 <p align="center">
   <a href="docs/self-hosting.md"><img src="docs/images/get-docker.svg" height="60" alt="Run the FluidTV server with Docker"></a>
-  <a href="https://github.com/Lin8x/FluidTV-Launcher/releases/latest"><img src="docs/images/get-github.svg" height="60" alt="Download the server binaries from GitHub"></a>
+  <a href="https://github.com/Lin8x/FluidTV-Launcher/releases/latest"><img src="docs/images/get-github.svg" height="60" alt="Download the server for Linux, macOS or Windows from GitHub"></a>
 </p>
 
-- **Docker Compose:** save [`server/docker-compose.yml`](server/docker-compose.yml) as
-  `compose.yaml`, then:
+In three commands, with Docker on Linux:
+
+```bash
+docker run -d --name fluidtv --restart unless-stopped --network host -v fluidtv:/data ghcr.io/lin8x/fluidtv-launcher
+```
+
+```bash
+docker logs fluidtv
+```
+
+```bash
+docker exec fluidtv fluidtv-server status
+```
+
+The log starts with `FluidTV server listening on https://<your computer>:8686 · pair code …`.
+On the TV: **Settings › Devices and linking › Link a device**.
+
+- **Without Docker (Linux or macOS):** installs it as a service, checked against the signed release:
 
   ```bash
-  docker compose up -d
+  curl -fsSL https://github.com/Lin8x/FluidTV-Launcher/releases/latest/download/install.sh | sh -s -- --server
   ```
 
-  ```bash
-  docker compose logs fluidtv
-  ```
+- **Windows:** unzip [`FluidTV-Server-Windows-amd64.zip`](https://github.com/Lin8x/FluidTV-Launcher/releases/latest/download/FluidTV-Server-Windows-amd64.zip)
+  and run `fluidtv-server.exe install` from an administrator terminal.
+- **Linux packages:** [`.deb`](https://github.com/Lin8x/FluidTV-Launcher/releases/latest/download/FluidTV-Server-Linux-amd64.deb),
+  [`.rpm`](https://github.com/Lin8x/FluidTV-Launcher/releases/latest/download/FluidTV-Server-Linux-amd64.rpm)
+  (arm64 too), with a hardened systemd service.
+- **Compose, Portainer, Unraid, TrueNAS, CasaOS:** [`server/compose.yaml`](server/compose.yaml) and the
+  templates in [`deploy/`](deploy/).
+- **Health:** `/healthz`, `/readyz`, optional `/metrics`; the image's health check makes `docker ps` show `healthy`.
 
-  The log shows the **server code** later TVs need. On the TV: **Settings › System › Backup and
-  server › Your FluidTV server › Find it on my network**.
-- **docker run:**
-
-  ```bash
-  docker run -d --name fluidtv-server --restart unless-stopped --network host -v fluidtv-data:/data ghcr.io/lin8x/fluidtv-launcher:latest
-  ```
-
-  Host networking lets TVs find the server by themselves. Without it, use `-p 8686:8686` and type
-  the server's address on the TV.
-- **Portainer:** **Stacks › Add stack › Web editor**, paste the compose file, and deploy.
-- **Without Docker:** static Linux binaries,
-  [`fluidtv-server-linux-amd64`](https://github.com/Lin8x/FluidTV-Launcher/releases/latest/download/fluidtv-server-linux-amd64)
-  and
-  [`fluidtv-server-linux-arm64`](https://github.com/Lin8x/FluidTV-Launcher/releases/latest/download/fluidtv-server-linux-arm64).
-- **Health check:** the image has a Docker `HEALTHCHECK`, so `docker ps` shows `healthy`; monitors
-  can use `GET http://<server>:8686/api/ping`.
-
-The dashboard is at `http://<server>:8686/`. [Full self-hosting guide →](docs/self-hosting.md)
+[Full self-hosting guide, settings, HTTPS and reverse proxies →](docs/self-hosting.md)
 
 ## Updating and uninstalling
 
@@ -350,7 +354,7 @@ The server also builds as static Linux binaries (amd64 and arm64). More in
 | 🧭 [Design decisions](docs/decisions.md) | What Android TV doesn't allow, and why things are the way they are |
 | 📝 [Changelog](CHANGELOG.md) | What changed in each version |
 
-The clickable mockup the app is built from is in [design/mockup/](design/mockup/).
+The clickable mockup the app is built from is in [mockups/tv-launcher/](mockups/tv-launcher/).
 
 Built with <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-7F52FF?logo=kotlin&logoColor=white"> <img alt="Jetpack Compose" src="https://img.shields.io/badge/Jetpack%20Compose-4285F4?logo=jetpackcompose&logoColor=white"> <img alt="Go" src="https://img.shields.io/badge/Go-00ADD8?logo=go&logoColor=white"> <img alt="Docker" src="https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white">
 
