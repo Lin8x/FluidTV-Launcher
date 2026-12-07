@@ -92,6 +92,18 @@ object Remote {
             val html = ctl.ctx.assets.open("remote.html").use { it.readBytes() }
             respond(out, 200, "text/html; charset=utf-8", html); return
         }
+        // "Add to Home screen" on the phone: a manifest and icons. (No service worker: browsers only
+        // allow those on HTTPS, and this page is plain HTTP on your home network.)
+        if (method == "GET" && path == "/manifest.webmanifest") {
+            val m = """{"name":"FluidTV remote","short_name":"FluidTV","start_url":"/","display":"standalone","background_color":"#07090f","theme_color":"#07090f",""" +
+                """"icons":[{"src":"/icon-192.png","sizes":"192x192","type":"image/png"},{"src":"/icon-512.png","sizes":"512x512","type":"image/png"}]}"""
+            respond(out, 200, "application/manifest+json", m.toByteArray()); return
+        }
+        if (method == "GET" && (path == "/icon-192.png" || path == "/icon-512.png")) {
+            respond(out, 200, "image/png", ctl.ctx.assets.open("remote-" + path.removePrefix("/")).use { it.readBytes() }); return
+        }
+        // The page checks this now and then and offers to reload when FluidTV was updated.
+        if (method == "GET" && path == "/api/version") { respond(out, 200, "application/json", "{\"v\":\"${io.github.lin8x.fluidtv.BuildConfig.VERSION_NAME}\"}".toByteArray()); return }
         if (method != "POST") { respond(out, 404, "text/plain", "Not found".toByteArray()); return }
         if (path == "/api/pair") {
             drain(inp, len)
