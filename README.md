@@ -77,6 +77,11 @@ with your PC.
 - **A guided setup** with an animated picture for every step: your name, people, the Home button,
   permissions (Back goes to the one before, any can be asked again), layout, look, the remote,
   a lock, and your server and phone.
+- **Devices and linking:** link your FluidTV server, phone and PCs with a code you compare on both
+  screens; see each one's status, test the connection step by step, or remove it. Steam Link setup
+  wakes your gaming PC first (Moonlight works too). **This TV** shows its address and the ADB steps.
+- **Nothing selected:** Left past the first tile clears the focus and shows a greeting over your
+  wallpaper; Right picks something again.
 - **Backups, sync and encryption:** see below.
 
 [Every feature →](docs/features.md)
@@ -272,8 +277,9 @@ Every release is built and signed by GitHub Actions:
 
 # Sync
 
-Several TVs can share one setup. Change something on one and the others follow, in about a second
-through your server or within a couple of minutes through a backup place such as a NAS.
+Several TVs can share one setup. Change something on one and the others follow: live (about a second,
+one quiet open connection to your server), or every 10 seconds up to once a day, or only when you
+press Sync now. Without a server, backup places such as a NAS sync at most every minute.
 
 - **Add another TV** with six words, typed on the new TV during setup.
 - **Choose what syncs.** Each TV keeps its own Wi-Fi and VPN, Home button method, storage and name.

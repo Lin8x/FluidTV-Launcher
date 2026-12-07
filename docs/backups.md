@@ -9,7 +9,8 @@ settings, browser bookmarks) compressed with zstd and encrypted on the TV before
 the encryption you chose ([encryption.md](encryption.md)). Your apps and their data aren't in it;
 Android keeps those.
 
-- **How often:** every change, daily, weekly, or off. **Back up now** sends one straight away.
+- **How often:** every change, every 15 minutes, every hour, every 6 hours, daily, weekly, or off. A
+  scheduled backup is skipped when nothing changed since the last one. **Back up now** sends one straight away.
 - **Keep:** the last 5, the last 30, or forever. Older ones are deleted from each place.
 - **Compression:** maximum (smallest), balanced or fast.
 - **Save a backup file to Files** writes one into `Download/FluidTV` so you can copy it anywhere.
@@ -66,8 +67,12 @@ All your TVs share one sync group and one group key.
 - **Add another TV:** **TVs and sync › Add another TV** shows six words. Type them on the new TV
   during setup; it receives the group key and copies everything. With **Strong** encryption the
   key travels through a hybrid X25519 + ML-KEM-768 exchange.
-- **How changes travel:** through your server (about a second), or a backup place such as a NAS
-  (each TV checks every 2 minutes), or both. A TV that was offline catches up when it's back.
+- **How changes travel:** through your server, or a backup place such as a NAS, or both. A TV that
+  was offline catches up when it's back.
+- **How often to sync:** Live (about 1 second: your changes go out at once, and other TVs' arrive
+  through one long-polling request the server holds open, so nothing polls), every 10 seconds,
+  every minute, 5, 15 or 30 minutes, every hour, once a day, or only when you press Sync now. Without
+  a server the fastest is every minute. After a failure it waits 2 s, 4 s, 8 s… up to a minute.
 - **What syncs:** everything, or what you choose. Each TV keeps its own Wi-Fi and VPN, Home button
   method, storage folders and name.
 - **Conflicts:** changes to different things always merge. When two TVs change the same thing

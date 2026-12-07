@@ -14,6 +14,7 @@ next version are worked out.
 | `./scripts/adb-setup.sh <TV address> [--replace\|--undo]` | Sets FluidTV up on a TV from your computer: allows restricted settings, turns on Accessibility, grants hidden permissions; `--replace` makes Home always open FluidTV, `--undo` gives it back |
 | `./scripts/mockup-status.sh [--json]` | Whether each screen mockup in `mockups/` is current, stale, superseded, a draft, or missing its link; exits 1 if an approved one is stale (CI warns). See mockups/README.md |
 | `./scripts/adb-perf.sh <TV address\|->` | Measures how smooth FluidTV is on a TV over network debugging and prints a short report to send |
+| `./scripts/ui-test.sh` | Remote-control checks on the emulator or a TV: in Settings, each Down and Up moves exactly one row |
 | `./scripts/lint.sh` | Android lint, go vet and gofmt, bash -n and shellcheck, compose and workflow files |
 | `./scripts/format.sh` | gofmt, and shfmt if installed |
 | `./scripts/test.sh [all\|unit\|server\|scripts\|smoke]` | Unit and integration tests (crypto vectors, tampering, old backups, sync conflicts, updates, backups), the server API tests, the scripts, and a smoke test of every build |

@@ -73,6 +73,10 @@ emulator can't do, like holding Home for 5 seconds:
 adb shell am broadcast -p io.github.lin8x.fluidtv.debug -a io.github.lin8x.fluidtv.TEST_KEY --ei code 3 --ei hold 6000
 ```
 
+`./scripts/ui-test.sh` drives Settings with the D-pad on the running emulator (or a TV) and checks
+every Down and Up moves exactly one row. `./scripts/adb-perf.sh -` measures how smooth the home screen
+is (`--headless` emulators render with a software GPU, so compare numbers from the same setup).
+
 To set FluidTV up on a real TV from your computer (restricted settings, Accessibility, hidden
 permissions, optionally the ADB home), use `./scripts/adb-setup.sh <TV address>`.
 
