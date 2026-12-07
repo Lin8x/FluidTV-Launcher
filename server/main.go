@@ -7,24 +7,29 @@
 package main
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
+	"crypto/tls"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"html/template"
 	"io"
 	"log"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/url"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/hashicorp/mdns"
@@ -34,9 +39,10 @@ import (
 var version = "dev"
 
 var (
-	dataDir = env("FLUIDTV_DATA", "/data")
-	port    = env("FLUIDTV_PORT", "8686")
-	name    = env("FLUIDTV_NAME", "FluidTV server")
+	cfg     Config
+	dataDir = "/data"
+	port    = strconv.Itoa(DefaultPort)
+	name    = "FluidTV server"
 	mu      sync.Mutex
 	code    string
 )
@@ -50,7 +56,8 @@ func env(k, d string) string {
 
 func must(err error) {
 	if err != nil {
-		log.Fatal(err)
+		slog.Error("fatal", "err", err)
+		os.Exit(1)
 	}
 }
 
@@ -72,11 +79,36 @@ func readJSON(p string, v any) error {
 func writeJSON(p string, v any) error {
 	os.MkdirAll(filepath.Dir(p), 0o700)
 	b, _ := json.MarshalIndent(v, "", " ")
+	return writeDurable(p, b)
+}
+
+// writeDurable writes a file so that a crash or power cut leaves either the old or the new version:
+// a temporary file, synced to disk, renamed over the old one, then the folder synced.
+func writeDurable(p string, b []byte) error {
+	os.MkdirAll(filepath.Dir(p), 0o700)
 	tmp := p + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, p)
+	if _, err = f.Write(b); err == nil {
+		err = f.Sync()
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	if err := os.Rename(tmp, p); err != nil {
+		return err
+	}
+	if d, err := os.Open(filepath.Dir(p)); err == nil {
+		d.Sync()
+		d.Close()
+	}
+	return nil
 }
 
 // safeName keeps file names inside their folder.
@@ -105,72 +137,6 @@ func writeOut(w http.ResponseWriter, code int, v any) {
 
 func fail(w http.ResponseWriter, code int, why string) {
 	writeOut(w, code, map[string]string{"why": why})
-}
-
-// ---------------------------------------------------------------- TVs and auth
-
-type tvToken struct {
-	TV    string `json:"tv"`
-	Name  string `json:"name"`
-	Hash  string `json:"hash"`
-	Added int64  `json:"added"`
-}
-
-func tokens() []tvToken {
-	var t []tvToken
-	readJSON(path("tokens.json"), &t)
-	return t
-}
-
-func authed(r *http.Request) bool {
-	tok := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if tok == "" {
-		return false
-	}
-	h := sha(tok)
-	for _, t := range tokens() {
-		if subtle.ConstantTimeCompare([]byte(t.Hash), []byte(h)) == 1 {
-			return true
-		}
-	}
-	return false
-}
-
-func auth(next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if !authed(r) {
-			fail(w, 401, "This TV is not connected to this server")
-			return
-		}
-		next(w, r)
-	}
-}
-
-// The first TV connects freely. After that a TV needs the server code (shown in the log and dashboard).
-func register(w http.ResponseWriter, r *http.Request) {
-	var in struct{ TV, Name, Code string }
-	if json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&in) != nil || in.TV == "" {
-		fail(w, 400, "bad request")
-		return
-	}
-	mu.Lock()
-	defer mu.Unlock()
-	ts := tokens()
-	if len(ts) > 0 && subtle.ConstantTimeCompare([]byte(in.Code), []byte(code)) != 1 {
-		fail(w, 403, "server code needed")
-		return
-	}
-	tok := randHex(24)
-	keep := ts[:0]
-	for _, t := range ts {
-		if t.TV != in.TV {
-			keep = append(keep, t)
-		}
-	}
-	keep = append(keep, tvToken{TV: in.TV, Name: in.Name, Hash: sha(tok), Added: time.Now().UnixMilli()})
-	must(writeJSON(path("tokens.json"), keep))
-	log.Printf("TV connected: %s", in.Name)
-	writeOut(w, 200, map[string]string{"token": tok})
 }
 
 // ---------------------------------------------------------------- backups
@@ -269,6 +235,10 @@ func syncHandler(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "bad group")
 		return
 	}
+	if parts[1] == "log" && r.Method == http.MethodGet {
+		logLongPoll(w, r, group)
+		return
+	}
 	mu.Lock()
 	defer mu.Unlock()
 	tvsFile := path("sync", group, "tvs.json")
@@ -332,23 +302,9 @@ func syncHandler(w http.ResponseWriter, r *http.Request) {
 			all = all[len(all)-20000:]
 		}
 		must(writeJSON(logFile, all))
+		syncWrites.Add(int64(len(in.Blobs)))
+		bump(group)
 		writeOut(w, 200, map[string]int64{"seq": seq})
-	case parts[1] == "log":
-		var all []logEntry
-		readJSON(logFile, &all)
-		after, _ := strconv.ParseInt(r.URL.Query().Get("after"), 10, 64)
-		not := r.URL.Query().Get("not")
-		out := []logEntry{}
-		last := after
-		for _, e := range all {
-			if e.Seq > after {
-				last = e.Seq
-				if e.TV != not {
-					out = append(out, e)
-				}
-			}
-		}
-		writeOut(w, 200, map[string]any{"seq": last, "entries": out})
 	default:
 		fail(w, 404, "not found")
 	}
@@ -588,33 +544,66 @@ func upload(w http.ResponseWriter, r *http.Request) {
 
 // ---------------------------------------------------------------- main
 
-// health is "fluidtv-server health": exit 0 if the server on this machine answers /api/ping.
-// The image has no shell or curl, so Docker's HEALTHCHECK runs the binary itself.
-func health() int {
-	c := &http.Client{Timeout: 3 * time.Second}
-	r, err := c.Get("http://127.0.0.1:" + port + "/api/ping")
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
+func main() {
+	cmd, args := "serve", os.Args[1:]
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		cmd, args = args[0], args[1:]
 	}
-	r.Body.Close()
-	if r.StatusCode != http.StatusOK {
-		fmt.Fprintln(os.Stderr, "status", r.StatusCode)
-		return 1
+	switch cmd {
+	case "serve":
+		os.Exit(serve(args))
+	case "health":
+		os.Exit(cliHealth(args))
+	case "status":
+		os.Exit(cliStatus(args))
+	case "pair":
+		os.Exit(cliPair(args))
+	case "install", "uninstall":
+		os.Exit(cliInstall(cmd, args))
+	case "update":
+		os.Exit(cliUpdate(args))
+	case "version", "--version", "-v":
+		fmt.Println("fluidtv-server", version)
+	case "help", "-h", "--help":
+		fmt.Print(usageText)
+	default:
+		fmt.Fprintf(os.Stderr, "Unknown command %q.\n\n%s", cmd, usageText)
+		os.Exit(2)
 	}
-	return 0
 }
 
-func main() {
-	if len(os.Args) > 1 && os.Args[1] == "health" {
-		os.Exit(health())
+const usageText = `FluidTV server: backups, sync and linking for FluidTV Launcher. Port 8686 by default.
+
+  fluidtv-server [serve] [flags]   run it (this is what Docker and the service do)
+  fluidtv-server status            address, port, certificate, linked devices, storage
+  fluidtv-server pair              a one-time code and QR to link a TV, phone or PC
+  fluidtv-server install           run it as a service (systemd, launchd or Windows)
+  fluidtv-server uninstall         remove that service (your data stays)
+  fluidtv-server update            download, verify and install the newest release
+  fluidtv-server health            exit 0 if the server here answers (for health checks)
+  fluidtv-server version
+
+Flags (also FLUIDTV_* variables, or the config file <data>/fluidtv-server.json):
+  --port 8686   --data DIR   --name NAME   --tls auto|off|cert.pem,key.pem
+  --mdns on|off   --metrics   --log text|json   --rate 30   --public ADDRS   --config FILE
+`
+
+// serve runs the server until SIGTERM or Ctrl+C, then finishes what it was doing and stops.
+func serve(args []string) int {
+	var err error
+	cfg, err = loadConfig(args)
+	setupLog(cfg.Log)
+	if err != nil {
+		slog.Error("config", "err", err)
+		return 2
 	}
+	dataDir, port, name = cfg.Data, strconv.Itoa(cfg.Port), cfg.Name
 	must(os.MkdirAll(dataDir, 0o700))
 	if b, err := os.ReadFile(path("code")); err == nil {
 		code = strings.TrimSpace(string(b))
 	}
-	if c := os.Getenv("FLUIDTV_CODE"); c != "" {
-		code = c
+	if cfg.Code != "" {
+		code = cfg.Code
 	}
 	if code == "" {
 		b := make([]byte, 3)
@@ -622,57 +611,164 @@ func main() {
 		code = fmt.Sprintf("%06d", (int(b[0])<<16|int(b[1])<<8|int(b[2]))%1000000)
 		must(os.WriteFile(path("code"), []byte(code), 0o600))
 	}
+	adminToken()
 
-	mux := routes()
-
-	// Let TVs find this server with mDNS (_fluidtv._tcp). Needs host networking in Docker.
-	if os.Getenv("FLUIDTV_MDNS") != "0" {
-		p, _ := strconv.Atoi(port)
-		host, _ := os.Hostname()
-		var ips []net.IP
-		if addrs, err := net.InterfaceAddrs(); err == nil {
-			for _, a := range addrs {
-				if n, ok := a.(*net.IPNet); ok && n.IP.To4() != nil && !n.IP.IsLoopback() {
-					ips = append(ips, n.IP)
-				}
-			}
+	// TLS: the server's own certificate (pinned by fingerprint), yours, or none behind a proxy.
+	var tcfg *tls.Config
+	scheme := "http"
+	switch {
+	case cfg.TLS == "off":
+	case strings.Contains(cfg.TLS, ","):
+		parts := strings.SplitN(cfg.TLS, ",", 2)
+		c, fp, err := loadCert(parts[0], parts[1])
+		if err != nil {
+			slog.Error("TLS certificate", "err", err)
+			return 1
 		}
-		if svc, err := mdns.NewMDNSService(host, "_fluidtv._tcp", "", "", p, ips, []string{"app=fluidtv", "v=" + version}); err == nil {
-			if s, err := mdns.NewServer(&mdns.Config{Zone: svc}); err == nil {
-				defer s.Shutdown()
-				log.Printf("Announcing _fluidtv._tcp on port %d", p)
-			} else {
-				log.Printf("mDNS off: %v", err)
+		tcfg, certFP, scheme = tlsConfig(c), fp, "https"
+	default:
+		c, fp, err := loadOrMakeCert(path("tls"))
+		if err != nil {
+			slog.Error("TLS certificate", "err", err)
+			return 1
+		}
+		tcfg, certFP, scheme = tlsConfig(c), fp, "https"
+	}
+	for _, ip := range lanIPs() {
+		pairAddr = append(pairAddr, fmt.Sprintf("%s://%s:%d", scheme, ip, cfg.Port))
+	}
+	for _, a := range strings.Split(cfg.Public, ",") {
+		if a = strings.TrimSpace(a); a != "" {
+			if !strings.Contains(a, "://") {
+				a = scheme + "://" + a
 			}
+			if !strings.Contains(strings.TrimPrefix(strings.SplitN(a, "://", 2)[1], "["), ":") {
+				a = fmt.Sprintf("%s:%d", a, cfg.Port)
+			}
+			pairAddr = append(pairAddr, a)
 		}
 	}
 
-	log.Printf("FluidTV server %s on :%s, data in %s", version, port, dataDir)
-	log.Printf("Server code for new TVs and the dashboard: %s", code)
-	srv := &http.Server{Addr: ":" + port, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
-	must(srv.ListenAndServe())
+	if _, err := os.Stat("/.dockerenv"); err == nil && cfg.Public == "" && onlyBridgeIPs() {
+		slog.Warn("This container only sees Docker's internal address, which your TV can't reach. " +
+			"Run it with --network host (Linux), or tell it your computer's address: -e FLUIDTV_PUBLIC=192.168.1.20")
+	}
+	ln, err := net.Listen("tcp", ":"+port)
+	if err != nil {
+		slog.Error("can't listen", "port", cfg.Port, "err", err, "hint", "another program uses this port; pick another with --port")
+		return 1
+	}
+	srv := &http.Server{Handler: counting(routes()), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second}
+
+	if cfg.MDNS {
+		if s := announce(); s != nil {
+			defer s.Shutdown()
+		}
+	}
+
+	addr := fmt.Sprintf("%s://<this computer's address>:%d", scheme, cfg.Port)
+	if len(pairAddr) > 0 {
+		addr = pairAddr[0]
+	}
+	p := newPair()
+	slog.Info(fmt.Sprintf("FluidTV server listening on %s · pair code %s", addr, p.Code),
+		"version", version, "port", cfg.Port, "data", dataDir, "tls", scheme == "https", "fingerprint", shortFP(certFP))
+	slog.Info("To link a device: open FluidTV › Settings › Devices and linking › Link a device, or run: fluidtv-server pair",
+		"addresses", strings.Join(pairAddr, " "), "server_code", code)
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	errc := make(chan error, 1)
+	go func() { errc <- srv.Serve(mixedListener{ln, tcfg}) }()
+	select {
+	case err := <-errc:
+		slog.Error("server stopped", "err", err)
+		return 1
+	case <-ctx.Done():
+	}
+	// Stop taking new work, let requests in flight (an upload, a long-poll) finish, then flush.
+	shuttingDown.Store(true)
+	slog.Info("stopping: finishing requests in flight")
+	wakeAll()
+	sctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	srv.Shutdown(sctx)
+	mu.Lock() // wait for any write holding the lock
+	mu.Unlock()
+	slog.Info("stopped cleanly")
+	return 0
+}
+
+func setupLog(format string) {
+	var h slog.Handler = slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo})
+	if format == "json" {
+		h = slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo})
+	}
+	slog.SetDefault(slog.New(h))
+	log.SetOutput(os.Stdout)
+}
+
+// announce: _fluidtv._tcp on the local network, with a TXT record devices can trust no more than
+// they can check: version, name, certificate fingerprint and addresses. No codes, no secrets.
+// Needs host networking in Docker (or port 5353/udp published).
+func announce() *mdns.Server {
+	host, _ := os.Hostname()
+	txt := []string{"app=fluidtv", "v=" + version, "n=" + name, "port=" + port}
+	if certFP != "" {
+		txt = append(txt, "fp="+certFP)
+	}
+	for _, a := range pairAddr {
+		txt = append(txt, "a="+a)
+	}
+	svc, err := mdns.NewMDNSService(host, "_fluidtv._tcp", "", "", cfg.Port, lanIPs(), txt)
+	if err != nil {
+		slog.Warn("mDNS off", "err", err)
+		return nil
+	}
+	s, err := mdns.NewServer(&mdns.Config{Zone: svc})
+	if err != nil {
+		slog.Warn("mDNS off", "err", err)
+		return nil
+	}
+	slog.Info("announcing _fluidtv._tcp on the network")
+	return s
 }
 
 // routes is every endpoint, in one place so tests can serve them.
 func routes() *http.ServeMux {
+	rate := cfg.Rate
+	if rate < 1 {
+		rate = 30
+	}
+	lim := newLimiter(rate)
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/ping", func(w http.ResponseWriter, r *http.Request) {
-		writeOut(w, 200, map[string]string{"app": "fluidtv", "version": version, "name": name})
+		writeOut(w, 200, map[string]any{"app": "fluidtv", "version": version, "name": name, "fingerprint": certFP})
 	})
-	mux.HandleFunc("/api/register", register)
+	mux.HandleFunc("/healthz", healthz)
+	mux.HandleFunc("/readyz", readyz)
+	if cfg.Metrics {
+		mux.HandleFunc("/metrics", metrics)
+	}
+	mux.HandleFunc("/api/register", lim.wrap(register))
+	mux.HandleFunc("/api/pair/start", auth(pairStart))
+	mux.HandleFunc("/api/pair/claim", lim.wrap(pairClaim))
+	mux.HandleFunc("/api/devices", auth(devicesHandler))
+	mux.HandleFunc("/api/devices/", auth(devicesHandler))
+	mux.HandleFunc("/api/admin/status", adminOnly(adminStatus))
+	mux.HandleFunc("/api/admin/pair", adminOnly(pairStart))
 	mux.HandleFunc("/api/backups", auth(backups))
 	mux.HandleFunc("/api/backups/", auth(backups))
 	mux.HandleFunc("/api/sync/", auth(syncHandler))
-	mux.HandleFunc("/api/join/", join)
+	mux.HandleFunc("/api/join/", lim.wrap(join))
 	mux.HandleFunc("/api/files", auth(files))
 	mux.HandleFunc("/api/files/raw", auth(files))
 	mux.HandleFunc("/api/weather", weather)
 	mux.HandleFunc("/api/weather/geo", weather)
 	mux.HandleFunc("/api/update/releases", releases)
 	mux.HandleFunc("/api/crash", auth(crash))
-	mux.HandleFunc("/login", login)
+	mux.HandleFunc("/login", lim.wrap(login))
 	mux.HandleFunc("/upload", upload)
 	mux.HandleFunc("/", dashboard)
-
 	return mux
 }

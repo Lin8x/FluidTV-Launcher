@@ -17,13 +17,14 @@ if (( errors )); then warn "$errors lint error(s): app/build/reports/lint-result
 step "Server"
 out="$(go_run sh -c 'go mod download >/dev/null 2>&1; gofmt -l . ; go vet ./... 2>&1 | grep -v "^go: downloading"')" || true
 if [[ -n "$out" ]]; then echo "$out"; warn "gofmt or go vet found problems (./scripts/format.sh fixes formatting)"; fail=1; else ok "gofmt and go vet clean"; fi
-docker compose -f server/docker-compose.yml config --quiet && ok "docker-compose.yml valid" || fail=1
+docker compose -f server/compose.yaml config --quiet && ok "compose.yaml valid" || fail=1
 
 step "Scripts"
+sh -n install.sh || { warn "syntax: install.sh"; fail=1; }
 for f in scripts/*.sh; do bash -n "$f" || { warn "syntax: $f"; fail=1; }; done
 if have shellcheck; then sc=(shellcheck); elif have docker; then sc=(docker run --rm -v "$ROOT:/mnt" -w /mnt koalaman/shellcheck:stable); else sc=(); fi
 if (( ${#sc[@]} )); then
-  "${sc[@]}" -S warning -x scripts/*.sh && ok "shellcheck clean" || fail=1
+  "${sc[@]}" -S warning -x scripts/*.sh install.sh server/packaging/*.sh && ok "shellcheck clean" || fail=1
 else warn "shellcheck not available (install it or Docker)"; fi
 
 step "Workflows"

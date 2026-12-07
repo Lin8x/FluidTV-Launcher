@@ -1,0 +1,41 @@
+[Unit]
+Description=FluidTV server (backups, sync and linking for FluidTV Launcher)
+Documentation=https://github.com/Lin8x/FluidTV-Launcher/blob/main/docs/self-hosting.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=fluidtv
+Group=fluidtv
+Environment=FLUIDTV_DATA=/var/lib/fluidtv
+ExecStart=/usr/bin/fluidtv-server serve
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=30
+StateDirectory=fluidtv
+StateDirectoryMode=0700
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

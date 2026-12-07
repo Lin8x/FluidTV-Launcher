@@ -12,8 +12,11 @@ services:
     network_mode: host
     # ports:
     #   - "8686:8686"
+    #   - "5353:5353/udp"   # lets TVs find it by themselves
     environment:
       FLUIDTV_NAME: "FluidTV server"
+      # FLUIDTV_PUBLIC: "100.64.0.5,fluidtv.example.com"   # extra addresses for pairing: a VPN address or a domain
+      # FLUIDTV_TLS: "off"   # behind Caddy, nginx or Traefik doing HTTPS (see docs/self-hosting.md)
       # FLUIDTV_CODE: "123456"   # fix the code new TVs need; otherwise one is made and printed in the log
     volumes:
       - fluidtv-data:/data

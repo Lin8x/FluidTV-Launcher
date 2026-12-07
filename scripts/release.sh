@@ -13,7 +13,7 @@
 #  7. the workflow signs the APKs, writes SHA256SUMS, SHA256SUMS.asc and latest.json (update metadata)
 #  8. creates the GitHub release (a pre-release for beta) with every file in scripts/release-assets.sh
 #  9. pushes the cosign-signed image to ghcr.io/lin8x/fluidtv-launcher; release.sh has already
-#     pointed server/docker-compose.yml at that version
+#     pointed server/compose.yaml at that version
 # 10. waits for every file, then runs ./scripts/status.sh
 # --dry-run runs every check and shows what would happen, changing nothing (works with --bump too).
 # Signing keys come from GitHub secrets (see ./scripts/doctor.sh); until they exist only --dry-run works.
@@ -89,9 +89,9 @@ step "Files the release must have"
 if (( dry )); then ok "Dry run finished: would release $tag. Nothing changed."; exit 0; fi
 
 ./scripts/version.sh "$new"
-sed -i -E "s#^(\s*image: ).*#\1$IMAGE:$new#" server/docker-compose.yml
+sed -i -E "s#^(\s*image: ).*#\1$IMAGE:$new#" server/compose.yaml
 run git cliff --tag "$tag" -o CHANGELOG.md
-git add VERSION CHANGELOG.md server/docker-compose.yml
+git add VERSION CHANGELOG.md server/compose.yaml
 run git commit -S -m "chore(release): $tag"
 run git tag -s "$tag" -m "FluidTV $new"
 step "6. Push (starts the release workflow)"

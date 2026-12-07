@@ -1,0 +1,16 @@
+# FluidTV server for Portainer: Stacks › Add stack › Web editor, paste this, Deploy the stack.
+# Port 8686 (HTTPS and HTTP). The log shows the address and a pairing code.
+services:
+  fluidtv:
+    image: ghcr.io/lin8x/fluidtv-launcher:latest
+    container_name: fluidtv
+    restart: unless-stopped
+    # Host networking lets TVs find the server by themselves (mDNS). If you remove it, keep the ports.
+    network_mode: host
+    # ports: ["8686:8686", "5353:5353/udp"]
+    environment:
+      FLUIDTV_NAME: "FluidTV server"
+    volumes:
+      - fluidtv-data:/data
+volumes:
+  fluidtv-data:

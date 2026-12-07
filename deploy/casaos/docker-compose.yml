@@ -1,0 +1,28 @@
+# FluidTV server for CasaOS: App Store › Custom Install › Import, paste this. Port 8686.
+name: fluidtv
+services:
+  fluidtv:
+    image: ghcr.io/lin8x/fluidtv-launcher:latest
+    container_name: fluidtv
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      FLUIDTV_NAME: "FluidTV server"
+    volumes:
+      - type: bind
+        source: /DATA/AppData/fluidtv
+        target: /data
+x-casaos:
+  architectures: [amd64, arm64]
+  main: fluidtv
+  author: FluidTV Launcher
+  category: Utilities
+  description:
+    en_us: Backups, sync and device linking for FluidTV Launcher, the ad-free Android TV home screen. Stores only end-to-end encrypted data.
+  tagline:
+    en_us: The companion server for FluidTV Launcher
+  title:
+    en_us: FluidTV server
+  port_map: "8686"
+  scheme: https
+  index: /

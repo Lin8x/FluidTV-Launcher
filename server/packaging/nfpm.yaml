@@ -1,0 +1,24 @@
+# Packages the server for Debian/Ubuntu (.deb) and Fedora/openSUSE (.rpm). Run by scripts/build.sh server.
+name: fluidtv-server
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+section: net
+priority: optional
+maintainer: FluidTV Launcher contributors
+description: |
+  FluidTV server: backups, sync and device linking for FluidTV Launcher.
+  Listens on port 8686 (HTTPS and HTTP). Stores only end-to-end encrypted data.
+vendor: FluidTV Launcher
+homepage: https://github.com/Lin8x/FluidTV-Launcher
+license: Apache-2.0
+contents:
+  - src: ./fluidtv-server
+    dst: /usr/bin/fluidtv-server
+    file_info: { mode: 0755 }
+  - src: ./fluidtv-server.service
+    dst: /usr/lib/systemd/system/fluidtv-server.service
+    file_info: { mode: 0644 }
+scripts:
+  postinstall: ./postinstall.sh
+  preremove: ./preremove.sh

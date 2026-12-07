@@ -11,7 +11,12 @@
 expected_assets() {
   printf '%s\n' \
     FluidTV-arm64-v8a.apk FluidTV-armeabi-v7a.apk FluidTV-x86_64.apk FluidTV-universal.apk \
-    fluidtv-server-linux-amd64 fluidtv-server-linux-arm64 \
+    FluidTV-Server-Linux-amd64.tar.gz FluidTV-Server-Linux-arm64.tar.gz \
+    FluidTV-Server-Linux-amd64.deb FluidTV-Server-Linux-arm64.deb \
+    FluidTV-Server-Linux-amd64.rpm FluidTV-Server-Linux-arm64.rpm \
+    FluidTV-Server-macOS-amd64.tar.gz FluidTV-Server-macOS-arm64.tar.gz \
+    FluidTV-Server-Windows-amd64.zip \
+    install.sh \
     latest.json
 }
 # Checksums and signatures, checked separately: a release with every file but no signature is

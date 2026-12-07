@@ -83,7 +83,8 @@ jobs:
           jq -n --arg v "$v" --arg tag "$GITHUB_REF_NAME" --argjson pre "$([[ "$v" == *-* ]] && echo true || echo false)" \
             --arg date "$(date -u +%FT%TZ)" '{version: $v, tag: $tag, prerelease: $pre, date: $date,
             url: ("https://github.com/Lin8x/FluidTV-Launcher/releases/download/" + $tag + "/")}' > latest.json
-          sha256sum FluidTV-*.apk fluidtv-server-linux-* latest.json > SHA256SUMS
+          cp ../install.sh .
+          sha256sum FluidTV-*.apk FluidTV-Server-* install.sh latest.json > SHA256SUMS
           export GNUPGHOME="$(mktemp -d)"
           echo "$GPG_KEY" | gpg --batch --import
           gpg --batch --pinentry-mode loopback --passphrase "$GPG_PASS" --armor --detach-sign --output SHA256SUMS.asc SHA256SUMS

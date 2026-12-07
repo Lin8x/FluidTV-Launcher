@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<!-- FluidTV server for Unraid: Docker › Add Container › Template, or put this file in
+     /boot/config/plugins/dockerMan/templates-user/. Port 8686 (HTTPS and HTTP). -->
+<Container version="2">
+  <Name>fluidtv</Name>
+  <Repository>ghcr.io/lin8x/fluidtv-launcher:latest</Repository>
+  <Registry>https://github.com/Lin8x/FluidTV-Launcher/pkgs/container/fluidtv-launcher</Registry>
+  <Network>host</Network>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/Lin8x/FluidTV-Launcher/issues</Support>
+  <Project>https://github.com/Lin8x/FluidTV-Launcher</Project>
+  <Overview>Backups, sync and device linking for FluidTV Launcher, the ad-free Android TV home screen. Stores only end-to-end encrypted data. The log shows the address and a pairing code.</Overview>
+  <Category>Tools: Backup:</Category>
+  <WebUI>https://[IP]:8686/</WebUI>
+  <Icon>https://raw.githubusercontent.com/Lin8x/FluidTV-Launcher/main/docs/images/logo.svg</Icon>
+  <Config Name="Data" Target="/data" Default="/mnt/user/appdata/fluidtv" Mode="rw" Description="Everything the server keeps (encrypted backups and sync)" Type="Path" Display="always" Required="true">/mnt/user/appdata/fluidtv</Config>
+  <Config Name="Server name" Target="FLUIDTV_NAME" Default="FluidTV server" Mode="" Description="What your TVs and phone show" Type="Variable" Display="always" Required="false">FluidTV server</Config>
+  <Config Name="Port" Target="FLUIDTV_PORT" Default="8686" Mode="" Description="HTTPS and HTTP" Type="Variable" Display="advanced" Required="false">8686</Config>
+</Container>
