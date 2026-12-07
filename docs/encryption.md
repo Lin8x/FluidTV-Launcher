@@ -14,6 +14,16 @@ RFC 9106, RFC 7748, RFC 7914).
   when the box has one, otherwise the TEE.
 - PINs and passwords are never stored, only a salted PBKDF2-HMAC-SHA256 hash.
 
+## On your FluidTV server
+
+- Backups and sync changes arrive already encrypted (below); the server can't open them.
+- What the server keeps about you itself (linked devices' names and addresses, the sync group's TV
+  list, crash reports, and the shared folder's file names and contents) is encrypted at rest with
+  AES-256-GCM, a new HKDF-SHA256 key per file, in 64 KiB chunks. The master key can live outside
+  the data folder ([self-hosting.md](self-hosting.md#whats-stored)).
+- Each linked device proves it holds its own signing key (ECDSA P-256, in the Android Keystore on
+  a TV) by signing a one-time challenge on connect.
+
 ## Backups and sync: three choices
 
 **Settings › Privacy and security › Encryption › Backups and sync.** The choice applies to new

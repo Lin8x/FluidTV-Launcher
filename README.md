@@ -314,6 +314,9 @@ and backups from older versions always open.
 
   Every file records which one it used. Keys live in the Android Keystore, in StrongBox when the box
   has one. [Algorithms, keys and file format →](docs/encryption.md)
+- **On your server, too:** device names, the sync TV list and the shared folder (names and
+  contents) are encrypted at rest, and every TV proves it holds its own Keystore signing key when
+  it connects, so a copied key alone gets nowhere.
 - **Tor through [Orbot](https://orbot.app).** FluidTV detects Orbot, offers to install it, starts
   it, and sends its own traffic, FluidTV Browser and web apps through it. A kill switch stops
   FluidTV's traffic if Tor isn't ready; Orbot's VPN mode covers every app. WireGuard and your own VPN

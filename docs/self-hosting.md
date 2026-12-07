@@ -92,6 +92,7 @@ The server warns in its log when it only sees Docker's internal address.
 fluidtv-server [serve] [flags]   run it (what Docker and the services do)
 fluidtv-server status            address, port, certificate, linked devices, storage
 fluidtv-server pair              a one-time code and a QR code to link a TV, phone or PC
+fluidtv-server files             list, get, put or rm files in the shared folder
 fluidtv-server install           run it as a service (systemd, launchd or Windows)
 fluidtv-server uninstall         remove that service (your data stays)
 fluidtv-server update            download, verify and install the newest release
@@ -123,6 +124,7 @@ Lowest to highest priority: built-in defaults, the config file `<data>/fluidtv-s
 | `--metrics` | `FLUIDTV_METRICS` | off | Serve `/metrics` (Prometheus) |
 | `--log` | `FLUIDTV_LOG` | `text` | `text` or `json` log lines on stdout |
 | `--rate` | `FLUIDTV_RATE` | `30` | Tries per minute per address for codes and sign-in |
+| `--key-file` | `FLUIDTV_KEY_FILE` | `<data>/keys/at-rest.key` | The key that encrypts the data folder (see [What's stored](#whats-stored)) |
 | | `FLUIDTV_CODE` | random | Fixes the server code that TVs from before 0.2.4 use |
 
 The config file is JSON with the same names: `{"port": 8686, "name": "Den server", "public": "100.64.0.5"}`.
@@ -140,6 +142,13 @@ Each TV, phone and PC links once and gets its own long-lived key; you can remove
 - **Check the code:** both screens show a 6-digit match code made from the certificate fingerprint
   each side sees and the pairing code (the server's log and `fluidtv-server pair` show it). If they
   match, nobody is in between.
+
+Each device also keeps a signing key that never leaves it (on a TV, an ECDSA P-256 key in the
+Android Keystore). The server stores the public half when it links. On connect the device signs a
+one-time challenge and gets a 12-hour session, which every request carries next to its key, so a
+copied key is useless without the device itself. Removing a device stops its key and its sessions
+on its next request. TVs linked before 0.2.5 keep working and register their signing key the first
+time they connect after updating.
 
 Linked devices reconnect by themselves. Live sync is one quiet open connection (long-polling,
 up to 55 seconds per request), not constant polling; changes made offline are queued and sent
@@ -213,29 +222,44 @@ Everything is in the data folder, readable only by the server's user:
 
 | Path | What |
 | --- | --- |
-| `backups/` | Your TVs' `.fluidbak` files, end-to-end encrypted |
-| `sync/<group>/` | Encrypted sync changes, and which TVs are in the group |
-| `tokens.json` | Linked devices: name, type, public key, and a hash of each one's key |
+| `backups/` | Your TVs' `.fluidbak` files, end-to-end encrypted by the TVs |
+| `sync/<group>/` | Sync changes (end-to-end encrypted) and the group's TV list, encrypted at rest |
+| `tokens.json` | Linked devices: name, type, address, public keys and a hash of each one's key, encrypted at rest |
+| `shared/to-tv`, `shared/from-tv` | The folder shared with your PC: names, dates and contents encrypted at rest |
+| `crash/` | Crash reports your TVs sent, if you turned that on, encrypted at rest |
 | `tls/` | The server's certificate and private key |
-| `shared/` | The folder shared with your PC (`to-tv`, `from-tv`); not encrypted, it's your own files |
+| `keys/` | The at-rest key (unless `--key-file` puts it elsewhere) and a check value |
 | `code`, `admin.token` | The old server code, and the key `status` and `pair` use |
 
-Backups and sync data are end-to-end encrypted by your TVs; device names and the shared folder are
-stored as they are, so keep the data folder on a disk only you can read.
+**Encrypted at rest:** what your TVs didn't already encrypt is encrypted by the server with
+AES-256-GCM (the cipher of Standard backups), a new key per file derived with HKDF-SHA256 from a
+32-byte master key, in 64 KiB chunks so changed or cut-off files don't open. Shared-folder file
+names are replaced on disk by a keyed hash. Servers from before 0.2.5 encrypt their old plain files
+once at start-up.
+
+The master key is `keys/at-rest.key` by default. That protects a copy of the data folder only if
+the key isn't copied with it, so for real protection keep it somewhere else and point
+`--key-file` / `FLUIDTV_KEY_FILE` at it (a Docker secret, a systemd credential, a USB stick). Lose
+the key and the encrypted files can't be opened; the server refuses to start with a wrong one.
+
+Files you copy straight into `shared/to-tv` on the server's disk still work: the server encrypts
+them and removes the plain copy the next time the folder is listed. To take files out on the
+server itself: `fluidtv-server files get from-tv/<name> > <name>` (or `docker exec fluidtv …`).
 
 ## Security
 
 - Keep it on your home network or behind a VPN. Codes and sign-in are rate limited (30 tries a
-  minute per address), pairing codes work once for 10 minutes, and device keys are stored only
-  as hashes.
+  minute per address), pairing codes work once for 10 minutes, device keys are stored only
+  as hashes, and each device proves it holds its own signing key on connect.
 - The image runs as a non-root user in a distroless image with no shell. The Linux service runs as
   its own `fluidtv` user with systemd's sandboxing (read-only system, no new privileges, no devices).
 - Report problems as described in [SECURITY.md](../SECURITY.md).
 
 ## API
 
-`/api/ping`, `/api/pair/start`, `/api/pair/claim`, `/api/devices[/<id>|/me]`, `/api/register`
+`/api/ping`, `/api/auth/challenge`, `/api/auth/session`, `/api/pair/start`, `/api/pair/claim`, `/api/devices[/<id>|/me]`, `/api/register`
 (TVs from before 0.2.4), `/api/backups[/name]`, `/api/sync/<group>/{tv|tvs|log}` (`log?after=N&wait=S`
 long-polls), `/api/join/<ticket>`, `/api/files[/raw]`, `/api/weather[/geo]`, `/api/update/releases`,
 `/api/crash`, `/healthz`, `/readyz`, `/metrics`. Everything but ping, health, pairing and the old
-registration needs a linked device's key.
+registration needs a linked device's key, and for a device with a signing key, its session
+(`X-FluidTV-Session`).

@@ -120,6 +120,10 @@ class LinkTest {
         assertEquals("482405", L.matchCode("fp1", "s1"))
         assertEquals("850428", L.matchCode("35f71033", "abc"))
     }
+    @Test fun signsTheSameMessageAsTheServerChecks() {
+        // server/proof.go: "fluidtv-auth-v1\n" + id + "\n" + nonce + "\n" + certFP
+        assertEquals("fluidtv-auth-v1\ntv1\n123.abc.def\n35f7", L.proofMessage("tv1", "123.abc.def", "35f7").decodeToString())
+    }
     @Test fun readsAPairingLink() {
         val i = L.parse("fluidtv://pair?v=1&a=https%3A%2F%2F192.168.1.20%3A8686&a=https%3A%2F%2Ffluidtv.example.com%3A8686&c=381466&f=35F7AB&s=abc&n=Den+server")!!
         assertEquals(listOf("https://192.168.1.20:8686", "https://fluidtv.example.com:8686"), i.addresses)

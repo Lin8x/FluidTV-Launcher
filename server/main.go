@@ -56,9 +56,14 @@ func env(k, d string) string {
 
 func must(err error) {
 	if err != nil {
-		slog.Error("fatal", "err", err)
-		os.Exit(1)
+		fatal(err)
 	}
+}
+
+// fatal stops the server (tests make it panic instead).
+var fatal = func(err error) {
+	slog.Error("fatal", "err", err)
+	os.Exit(1)
 }
 
 func randHex(n int) string { b := make([]byte, n); rand.Read(b); return hex.EncodeToString(b) }
@@ -68,8 +73,9 @@ func sha(s string) string  { h := sha256.Sum256([]byte(s)); return hex.EncodeToS
 
 func path(parts ...string) string { return filepath.Join(append([]string{dataDir}, parts...)...) }
 
+// readJSON and writeJSON keep the server's own records encrypted at rest (atrest.go).
 func readJSON(p string, v any) error {
-	b, err := os.ReadFile(p)
+	b, err := readSealed(p)
 	if err != nil {
 		return err
 	}
@@ -78,8 +84,8 @@ func readJSON(p string, v any) error {
 
 func writeJSON(p string, v any) error {
 	os.MkdirAll(filepath.Dir(p), 0o700)
-	b, _ := json.MarshalIndent(v, "", " ")
-	return writeDurable(p, b)
+	b, _ := json.Marshal(v)
+	return writeSealed(p, b)
 }
 
 // writeDurable writes a file so that a crash or power cut leaves either the old or the new version:
@@ -358,52 +364,54 @@ func join(w http.ResponseWriter, r *http.Request) {
 
 // ---------------------------------------------------------------- shared files with your PC
 
+// The folder is kept encrypted on the server's disk (atrest.go); the API is unchanged: ?path=to-tv
+// or from-tv lists one, ?path=to-tv/<name> on /api/files/raw gets, puts or deletes one file.
 func files(w http.ResponseWriter, r *http.Request) {
-	base := path("shared")
-	os.MkdirAll(filepath.Join(base, "to-tv"), 0o755)
-	os.MkdirAll(filepath.Join(base, "from-tv"), 0o755)
-	p, ok := safeRel(base, r.URL.Query().Get("path"))
+	d, nm, ok := sharedPath(r.URL.Query().Get("path"))
 	if !ok {
 		fail(w, 400, "bad path")
 		return
 	}
 	raw := strings.HasSuffix(r.URL.Path, "/raw")
 	switch {
-	case raw && r.Method == http.MethodGet:
-		http.ServeFile(w, r, p)
-	case raw && r.Method == http.MethodPut:
-		os.MkdirAll(filepath.Dir(p), 0o755)
-		f, err := os.Create(p + ".part")
-		if err != nil {
-			fail(w, 500, err.Error())
-			return
+	case !raw && nm == "":
+		writeOut(w, 200, listShared(d))
+	case raw && nm != "" && r.Method == http.MethodGet:
+		w.Header().Set("Content-Type", "application/octet-stream")
+		if err := getShared(d, nm, w); err == os.ErrNotExist {
+			fail(w, 404, "no such file")
+		} else if err != nil {
+			slog.Warn("shared file", "err", err)
 		}
-		_, err = io.Copy(f, io.LimitReader(r.Body, 8<<30))
-		f.Close()
-		if err != nil || os.Rename(p+".part", p) != nil {
+	case raw && nm != "" && r.Method == http.MethodPut:
+		if err := putShared(d, nm, time.Now().UnixMilli(), io.LimitReader(r.Body, 8<<30)); err != nil {
 			fail(w, 500, "could not save")
 			return
 		}
 		writeOut(w, 200, map[string]bool{"ok": true})
-	case raw && r.Method == http.MethodDelete:
-		os.RemoveAll(p)
+	case raw && nm != "" && r.Method == http.MethodDelete:
+		removeShared(d, nm)
 		writeOut(w, 200, map[string]bool{"ok": true})
 	default:
-		type item struct {
-			Name string `json:"name"`
-			Dir  bool   `json:"dir"`
-			Size int64  `json:"size"`
-			Time int64  `json:"time"`
-		}
-		out := []item{}
-		ents, _ := os.ReadDir(p)
-		for _, e := range ents {
-			if i, err := e.Info(); err == nil && !strings.HasSuffix(e.Name(), ".part") {
-				out = append(out, item{e.Name(), e.IsDir(), i.Size(), i.ModTime().UnixMilli()})
-			}
-		}
-		writeOut(w, 200, out)
+		fail(w, 405, "method")
 	}
+}
+
+// sharedPath splits "to-tv/name.mp4" into the folder and a safe file name.
+func sharedPath(p string) (dir, nm string, ok bool) {
+	p = strings.Trim(filepath.ToSlash(strings.TrimSpace(p)), "/")
+	dir, nm, _ = strings.Cut(p, "/")
+	if dir != "to-tv" && dir != "from-tv" {
+		return "", "", false
+	}
+	if nm == "" {
+		return dir, "", true
+	}
+	if strings.Contains(nm, "/") {
+		return "", "", false
+	}
+	nm, ok = safeName(nm)
+	return dir, nm, ok
 }
 
 // ---------------------------------------------------------------- weather and updates, fetched for the TVs
@@ -464,7 +472,7 @@ func releases(w http.ResponseWriter, r *http.Request) {
 func crash(w http.ResponseWriter, r *http.Request) {
 	b, _ := io.ReadAll(io.LimitReader(r.Body, 64<<10))
 	os.MkdirAll(path("crash"), 0o700)
-	os.WriteFile(path("crash", time.Now().Format("2006-01-02-150405")+".txt"), b, 0o600)
+	writeSealed(path("crash", time.Now().Format("2006-01-02-150405")+".txt"), b)
 	writeOut(w, 200, map[string]bool{"ok": true})
 }
 
@@ -521,8 +529,6 @@ func upload(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, err.Error())
 		return
 	}
-	dir := path("shared", "to-tv")
-	os.MkdirAll(dir, 0o755)
 	for _, fh := range r.MultipartForm.File["f"] {
 		n, ok := safeName(fh.Filename)
 		if !ok {
@@ -532,10 +538,8 @@ func upload(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			continue
 		}
-		dst, err := os.Create(filepath.Join(dir, n))
-		if err == nil {
-			io.Copy(dst, src)
-			dst.Close()
+		if err := putShared("to-tv", n, time.Now().UnixMilli(), src); err != nil {
+			slog.Warn("upload", "err", err)
 		}
 		src.Close()
 	}
@@ -558,6 +562,8 @@ func main() {
 		os.Exit(cliStatus(args))
 	case "pair":
 		os.Exit(cliPair(args))
+	case "files":
+		os.Exit(cliFiles(args))
 	case "install", "uninstall":
 		os.Exit(cliInstall(cmd, args))
 	case "update":
@@ -577,6 +583,7 @@ const usageText = `FluidTV server: backups, sync and linking for FluidTV Launche
   fluidtv-server [serve] [flags]   run it (this is what Docker and the service do)
   fluidtv-server status            address, port, certificate, linked devices, storage
   fluidtv-server pair              a one-time code and QR to link a TV, phone or PC
+  fluidtv-server files             ls, get, put or rm files in the shared folder (encrypted on disk)
   fluidtv-server install           run it as a service (systemd, launchd or Windows)
   fluidtv-server uninstall         remove that service (your data stays)
   fluidtv-server update            download, verify and install the newest release
@@ -612,6 +619,10 @@ func serve(args []string) int {
 		must(os.WriteFile(path("code"), []byte(code), 0o600))
 	}
 	adminToken()
+	if n := migrateAtRest(); n > 0 {
+		slog.Info("encrypted data kept in plain form by older versions", "files", n)
+	}
+	slog.Info("data encrypted at rest", "key", restKeyPath())
 
 	// TLS: the server's own certificate (pinned by fingerprint), yours, or none behind a proxy.
 	var tcfg *tls.Config
@@ -755,6 +766,8 @@ func routes() *http.ServeMux {
 		mux.HandleFunc("/metrics", metrics)
 	}
 	mux.HandleFunc("/api/register", lim.wrap(register))
+	mux.HandleFunc("/api/auth/challenge", lim.wrap(authChallenge))
+	mux.HandleFunc("/api/auth/session", lim.wrap(authSession))
 	mux.HandleFunc("/api/pair/start", auth(pairStart))
 	mux.HandleFunc("/api/pair/claim", lim.wrap(pairClaim))
 	mux.HandleFunc("/api/devices", auth(devicesHandler))

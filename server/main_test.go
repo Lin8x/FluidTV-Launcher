@@ -16,6 +16,7 @@ func setup(t *testing.T) *httptest.Server {
 	t.Helper()
 	dataDir = t.TempDir()
 	code = "424242"
+	fatal = func(err error) { panic(err) }
 	srv := httptest.NewServer(routes())
 	t.Cleanup(srv.Close)
 	return srv

@@ -27,6 +27,7 @@ type tvToken struct {
 	Name  string `json:"name"`
 	Kind  string `json:"kind,omitempty"` // tv, phone, pc (empty = tv, from before 0.2.4)
 	Pub   string `json:"pub,omitempty"`
+	Sig   string `json:"sig,omitempty"` // its signing key (proof.go): ECDSA P-256, X.509, base64
 	Hash  string `json:"hash"`
 	Added int64  `json:"added"`
 	Last  int64  `json:"last,omitempty"`
@@ -70,11 +71,17 @@ func deviceFor(r *http.Request) (tvToken, bool) {
 	return tvToken{}, false
 }
 
-func authed(r *http.Request) bool { _, ok := deviceFor(r); return ok }
+func authed(r *http.Request) bool { _, ok := proven(r); return ok }
 
 func auth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !authed(r) {
+		d, ok := proven(r)
+		if !ok {
+			if d.TV != "" { // linked, but no valid session: sign a challenge first
+				w.Header().Set("X-FluidTV-Proof", "needed")
+				fail(w, 401, "Sign a challenge with this device's key first")
+				return
+			}
 			fail(w, 401, "This device is not linked to this server")
 			return
 		}
@@ -248,7 +255,7 @@ func pairStart(w http.ResponseWriter, r *http.Request) {
 // POST /api/pair/claim: the new device spends the code and gets its own long-lived token.
 func pairClaim(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Code, ID, Name, Kind, Pub string
+		Code, ID, Name, Kind, Pub, Sig string
 	}
 	if r.Method != http.MethodPost || json.NewDecoder(io.LimitReader(r.Body, 8192)).Decode(&in) != nil || in.ID == "" || len(in.ID) > 64 {
 		fail(w, 400, "bad request")
@@ -258,13 +265,19 @@ func pairClaim(w http.ResponseWriter, r *http.Request) {
 		fail(w, 403, "That code is wrong, was already used, or is older than 10 minutes. Make a new one")
 		return
 	}
+	if in.Sig != "" {
+		if _, ok := parseSigKey(in.Sig); !ok {
+			fail(w, 400, "bad signing key")
+			return
+		}
+	}
 	switch in.Kind {
 	case "tv", "phone", "pc":
 	default:
 		in.Kind = "pc"
 	}
 	mu.Lock()
-	tok := addDevice(tvToken{TV: in.ID, Name: strings.TrimSpace(in.Name), Kind: in.Kind, Pub: in.Pub, IP: clientIP(r)})
+	tok := addDevice(tvToken{TV: in.ID, Name: strings.TrimSpace(in.Name), Kind: in.Kind, Pub: in.Pub, Sig: in.Sig, IP: clientIP(r)})
 	mu.Unlock()
 	writeOut(w, 200, map[string]any{"token": tok, "server": name, "version": version, "fingerprint": certFP})
 }

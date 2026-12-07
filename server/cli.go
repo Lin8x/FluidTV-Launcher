@@ -423,3 +423,109 @@ func extractBinary(asset string, pkg []byte) ([]byte, error) {
 		}
 	}
 }
+
+// cliFiles: the shared folder from the server's own computer, where it's encrypted on disk.
+//
+//	fluidtv-server files ls [to-tv|from-tv]
+//	fluidtv-server files get from-tv/<name> [-o FILE]     (default: stdout)
+//	fluidtv-server files put FILE [to-tv/<name>]
+//	fluidtv-server files rm to-tv/<name>
+func cliFiles(args []string) int {
+	var pos, rest []string
+	out := ""
+	for i := 0; i < len(args); i++ {
+		switch {
+		case args[i] == "-o" && i+1 < len(args):
+			out = args[i+1]
+			i++
+		case strings.HasPrefix(args[i], "-"):
+			rest = append(rest, args[i:]...)
+			i = len(args)
+		default:
+			pos = append(pos, args[i])
+		}
+	}
+	c, err := loadConfig(rest)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 2
+	}
+	cfg, dataDir = c, c.Data
+	fatal = func(err error) { fmt.Fprintln(os.Stderr, err); os.Exit(1) }
+	if _, err := os.Stat(path("keys", "check")); err != nil {
+		fmt.Fprintf(os.Stderr, "No encrypted server data in %s. Run this as the server's user (sudo, --data, or docker exec fluidtv …)\n", c.Data)
+		return 1
+	}
+	if len(pos) == 0 {
+		pos = []string{"ls"}
+	}
+	switch pos[0] {
+	case "ls", "list":
+		dirs := []string{"to-tv", "from-tv"}
+		if len(pos) > 1 {
+			dirs = pos[1:2]
+		}
+		for _, d := range dirs {
+			for _, it := range listShared(d) {
+				fmt.Printf("%s/%s\t%d\t%s\n", d, it.Name, it.Size, time.UnixMilli(it.Time).Format("2006-01-02 15:04"))
+			}
+		}
+	case "get":
+		if len(pos) < 2 {
+			break
+		}
+		d, nm, ok := sharedPath(pos[1])
+		if !ok || nm == "" {
+			fmt.Fprintln(os.Stderr, "Say which file: from-tv/<name> or to-tv/<name>")
+			return 2
+		}
+		var w io.Writer = os.Stdout
+		if out != "" {
+			f, err := os.Create(out)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				return 1
+			}
+			defer f.Close()
+			w = f
+		}
+		if err := getShared(d, nm, w); err != nil {
+			fmt.Fprintln(os.Stderr, pos[1]+":", err)
+			return 1
+		}
+		return 0
+	case "put":
+		if len(pos) < 2 {
+			break
+		}
+		dst := "to-tv/" + filepath.Base(pos[1])
+		if len(pos) > 2 {
+			dst = pos[2]
+		}
+		d, nm, ok := sharedPath(dst)
+		f, err := os.Open(pos[1])
+		if !ok || nm == "" || err != nil {
+			fmt.Fprintln(os.Stderr, "Can't send", pos[1], err)
+			return 1
+		}
+		defer f.Close()
+		if err := putShared(d, nm, time.Now().UnixMilli(), f); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		return 0
+	case "rm":
+		if len(pos) < 2 {
+			break
+		}
+		if d, nm, ok := sharedPath(pos[1]); ok && nm != "" {
+			removeShared(d, nm)
+			return 0
+		}
+	}
+	if pos[0] != "ls" && pos[0] != "list" {
+		fmt.Fprintln(os.Stderr, "fluidtv-server files ls | get <dir>/<name> [-o FILE] | put FILE [to-tv/<name>] | rm <dir>/<name>")
+		return 2
+	}
+	return 0
+}
