@@ -51,13 +51,14 @@ import io.github.lin8x.fluidtv.data.Item
 import io.github.lin8x.fluidtv.data.WID
 import io.github.lin8x.fluidtv.data.l
 import io.github.lin8x.fluidtv.data.obj
+import io.github.lin8x.fluidtv.data.s
 
 @Composable
 fun HomeScreen() {
     val ctl = LocalCtl.current; val look = LocalLook.current
     if (ctl.cur == null || ctl.item(ctl.cur) == null) ctl.homeCats().firstOrNull()?.it?.firstOrNull()?.let { ctl.cur = it }
-    val a by animateFloatAsState(if (ctl.peek) 0f else 1f, tween(look.dur2Ms), label = "peek")
-    Box(Modifier.fillMaxSize().alpha(a)) {
+    // "Nothing selected" (Left past the first tile): everything stays, nothing is focused.
+    Box(Modifier.fillMaxSize()) {
         when (ctl.str("mode", "Fluid")) {
             "X" -> XMode(); "P" -> PMode(); "S" -> SMode(); else -> FluidMode()
         }
@@ -180,7 +181,11 @@ fun EmptyHome(m: Modifier) {
 private fun BoxScope.HeroBack() {
     val ctl = LocalCtl.current; val look = LocalLook.current
     val it = ctl.item(settledCur(ctl))
-    val (c1, c2) = if (ctl.tintOn) itemColors(ctl, it) else lerp(look.tbg, look.acc, .35f) to lerp(look.tbg, look.acc, .15f)
+    val (c1, c2) = when {
+        ctl.peek -> lerp(Color.Black, look.acc, .22f) to Color.Black
+        ctl.tintOn -> itemColors(ctl, it)
+        else -> lerp(look.tbg, look.acc, .35f) to lerp(look.tbg, look.acc, .15f)
+    }
     val ca = androidx.compose.animation.animateColorAsState(c1, tween(if (look.durMs == 0) 0 else 150), label = "h1")
     val cb = androidx.compose.animation.animateColorAsState(c2, tween(if (look.durMs == 0) 0 else 150), label = "h2")
     Box(Modifier.matchParentSize().graphicsLayer().drawBehind {
@@ -200,7 +205,11 @@ fun Hero(h: Int) {
         Box(Modifier.matchParentSize().graphicsLayer().background(Brush.verticalGradient(.45f to Color.Transparent, 1f to look.tbg.copy(alpha = .85f))))
         val area = ctl.str("wArea", "Right")
         Column(Modifier.align(Alignment.BottomStart).padding(start = 64.u, bottom = (if (h < 300) 56 else 84).u).width(640.u)) {
-            if (wk != null) {
+            if (ctl.peek) {
+                T("Nothing selected", 15, 600, Color.White.copy(alpha = .88f))
+                T(greeting(ctl), if (h < 300) 40 else 56, 800, Color.White, lh = 1.05f, lines = 1)
+                T(peekDetails(ctl), 18, 500, Color.White.copy(alpha = .9f), lines = 2)
+            } else if (wk != null) {
                 T("Widget", 15, 600, Color.White.copy(alpha = .88f)); T(WID[wk]?.first ?: "", 56, 800, Color.White, lh = 1.05f)
                 T(WDESC[wk] ?: "", 18, 500, Color.White.copy(alpha = .9f), lines = 2)
             } else if (it != null) {
@@ -274,7 +283,7 @@ fun Pill(text: String, key: String, cur: Boolean = false, onClick: () -> Unit) {
 private fun PBackdrop() {
     val ctl = LocalCtl.current; val look = LocalLook.current
     val it = ctl.item(settledCur(ctl))
-    val (c1, c2) = if (ctl.tintOn) itemColors(ctl, it) else lerp(look.tbg, look.acc, .5f) to lerp(look.tbg, look.acc, .2f)
+    val (c1, c2) = if (ctl.tintOn && !ctl.peek) itemColors(ctl, it) else lerp(Color.Black, look.acc, .22f) to Color.Black
     Box(Modifier.fillMaxSize().alpha(.55f).background(Brush.linearGradient(listOf(lerp(look.tbg, c1, .85f), lerp(look.tbg, c2, .55f)))))
     it?.let { x -> tileLook(ctl, look, x).img }?.let { UserImage(it, Modifier.fillMaxSize().alpha(.55f)) }
 }
@@ -283,7 +292,7 @@ private fun PBackdrop() {
 @Composable
 private fun CurTitle(m: Modifier) {
     val ctl = LocalCtl.current
-    T(ctl.cur?.let { ctl.nm(it) } ?: "", 40, 800, modifier = m)
+    T(if (ctl.peek) greeting(ctl) else ctl.cur?.let { ctl.nm(it) } ?: "", 40, 800, modifier = m)
 }
 
 @Composable
@@ -325,7 +334,9 @@ private fun BoxScope.PInfo(cats: Int, ci: Any?) {
     val ctl = LocalCtl.current; val look = LocalLook.current
     val it = ctl.item(ctl.cur)
     Column(Modifier.padding(start = 60.u, top = 286.u).width(660.u)) {
-        if (ctl.pCat == cats && ctl.curWidget == null) {
+        if (ctl.peek) {
+            T("Nothing selected", 15, 600); T(greeting(ctl), 56, 800, lh = 1.05f); T(peekDetails(ctl), 18, 500, look.tmut, lines = 2)
+        } else if (ctl.pCat == cats && ctl.curWidget == null) {
             T("Widgets", 15, 600); T("Your widgets", 56, 800, lh = 1.05f)
             T("Press Down to reach them. Menu on a widget moves it or changes where it sits.", 18, 500, look.tmut, lines = 2)
         } else if (ctl.curWidget != null) {
@@ -336,7 +347,7 @@ private fun BoxScope.PInfo(cats: Int, ci: Any?) {
     }
     AreaWidgets(Modifier.align(Alignment.BottomEnd).padding(end = 52.u, bottom = 52.u))
     Row(Modifier.padding(start = 60.u, top = 462.u), horizontalArrangement = Arrangement.spacedBy(14.u)) {
-        if (it != null) {
+        if (it != null && !ctl.peek) {
             Btn(if (it.go != null) "Open ${ctl.nm(it.id)}" else "Open", "pOpen") { ctl.openItem(it) }
             Btn("•••", "pOpt") { ctl.push("imenu", "i" to it.id, "ci" to ci) }
         }
@@ -415,3 +426,18 @@ private fun RoundBtn(g: String, t: String, key: String, onClick: () -> Unit) {
     }
 }
 
+/** "Good evening, Sam" (no name for Guest). */
+fun greeting(ctl: Ctl): String {
+    val h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+    val g = when { h < 12 -> "Good morning"; h < 18 -> "Good afternoon"; else -> "Good evening" }
+    val p = ctl.P0
+    return if (p.kind == "guest" || p.n.isBlank()) g else "$g, ${p.n}"
+}
+
+/** "Sunday, December 6 · Aurora · Press Right to pick something again" */
+fun peekDetails(ctl: Ctl): String {
+    val day = java.text.SimpleDateFormat("EEEE, MMMM d", java.util.Locale.getDefault()).format(java.util.Date())
+    val bg = ctl.S["bg"].obj()
+    val wall = when (bg["type"].s("Ambient")) { "Gradient" -> bg["grad"].s("Your wallpaper"); "Colour" -> bg["col"].s("Your wallpaper"); "Photo" -> "Landscape"; else -> "Your wallpaper" }
+    return "$day · $wall · Press Right to pick something again"
+}

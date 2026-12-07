@@ -461,7 +461,10 @@ class Ctl(val ctx: Context, val repo: AppRepo, private val store: Store) {
     fun interceptKey(e: android.view.KeyEvent): Boolean {
         // "Just the wallpaper": any key brings the home screen back (checked first: at home no layer is open).
         if (peek) {
-            if (e.action == android.view.KeyEvent.ACTION_DOWN && e.repeatCount == 0) endPeek()
+            // Right, Up or Down picks something again; Left and OK do nothing (Back and Menu are handled before this).
+            val k = e.keyCode
+            if (e.action == android.view.KeyEvent.ACTION_DOWN && e.repeatCount == 0 &&
+                k in setOf(android.view.KeyEvent.KEYCODE_DPAD_RIGHT, android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_DPAD_DOWN)) endPeek()
             return true
         }
         val t = top() ?: return false

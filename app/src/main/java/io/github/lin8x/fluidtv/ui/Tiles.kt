@@ -161,7 +161,7 @@ fun Tile(
     val shape = tileShape(look, w.u, h.u)
     var focused by remember { mutableStateOf(false) }
     val moving = ctl.mv?.let { m -> !m.w && m.ci == ci && ctl.ciList(ci).getOrNull(m.ix) == id } == true
-    val f = focused && !isStatic
+    val f = focused && !isStatic && !ctl.peek
     val dur = look.durMs
     val spec = if (dur == 0) snap() else if (look.anim == "Fluid") spring(dampingRatio = .7f, stiffness = 900f) else tween<Float>(dur)
     // Smooth: shadows only under the focused tile, drawn small (Mali GPUs on 2 GB boxes pay a lot for many soft shadows).

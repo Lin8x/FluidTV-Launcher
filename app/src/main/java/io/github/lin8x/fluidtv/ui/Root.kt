@@ -188,7 +188,7 @@ private fun WallLayer(ctl: Ctl, look: Look) {
     val sid = settledCur(ctl)
     val (c1, c2) = itemColors(ctl, ctl.item(sid))
     val (a, b) = when {
-        ctl.peek -> lerp(Color.Black, look.acc, .35f) to Color.Black
+        ctl.peek -> lerp(Color.Black, look.acc, .22f) to Color.Black
         // Not moving between tiles (back from an app, a menu open, focus in the top bar): your theme.
         !ctl.tintOn -> lerp(Color.Black, look.acc, .45f) to lerp(Color.Black, look.acc, .15f)
         ctl.curWidget != null -> lerp(Color.Black, look.acc, .55f) to lerp(Color.Black, look.acc, .2f)
