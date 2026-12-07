@@ -46,7 +46,10 @@ die() { printf '\033[31m✗\033[0m %s\n' "$*" >&2; exit 1; }
 MODE="make"
 case "${1:-}" in "") ;; --publish) MODE=publish ;; *) die "Unknown option $1 (see --help)." ;; esac
 [[ $# -le 1 ]] || die "keys.sh takes at most one option (see --help)."
-[[ -t 0 && -t 1 ]] || die "Run this in your own terminal: GnuPG needs to ask you for the backup passphrase."
+have_passphrase || [[ -t 0 && -t 1 ]] || die "Run this in your own terminal (GnuPG asks for the backup passphrase), or put it in $PASS_FILE."
+# With the passphrase file (or LIN8X_SIGNING_PASSPHRASE) GnuPG reads it on fd 3; otherwise it asks you.
+if have_passphrase; then gpgpass=(--batch --pinentry-mode loopback --passphrase-fd 3); else gpgpass=(); fi
+gpgp() { if (( ${#gpgpass[@]} )); then with_passphrase gpg "${gpgpass[@]}" "$@"; else gpg "$@"; fi; }
 
 if [[ "$MODE" == make && -z "$UID_EMAIL" ]]; then
   read -r -p "Email for the release key (public, shown on keys.openpgp.org) [$DEFAULT_EMAIL]: " UID_EMAIL
@@ -97,7 +100,7 @@ publish_from_backup() {
   backup="${backup%.txt}.tar.gpg"
   [[ -f "$backup" ]] || die "$backup is missing."
   say "Opening $(basename "$backup"): GnuPG asks for the backup passphrase"
-  gpg --quiet --no-symkey-cache --decrypt "$backup" | tar -C "$WORK/out" -xf - ||
+  gpgp --quiet --no-symkey-cache --decrypt "$backup" | tar -C "$WORK/out" -xf - ||
     die "The backup didn't open with that passphrase."
   gpg --batch --quiet --import "$WORK/out/release-key.asc" 2>/dev/null
   gpg --batch --with-colons --list-keys "$FPR" >/dev/null 2>&1 || die "The backup's key doesn't match $FPR."
@@ -158,11 +161,11 @@ backup="$BACKUP_DIR/fluidtv-signing-$(date -u +%Y%m%d)-${FPR: -16}.tar.gpg"
 [[ ! -e "$backup" ]] || die "$backup already exists."
 # Symmetric AES-256 with the strongest S2K GnuPG offers. The passphrase prompt comes from GnuPG's
 # own pinentry, in your terminal or a dialog; this script never sees it.
-tar -C "$WORK/out" -cf - . | gpg --symmetric --cipher-algo AES256 --s2k-mode 3 --s2k-digest-algo SHA512 \
+tar -C "$WORK/out" -cf - . | gpgp --symmetric --cipher-algo AES256 --s2k-mode 3 --s2k-digest-algo SHA512 \
   --s2k-count 65011712 --no-symkey-cache --output "$backup"
 chmod 600 "$backup"
 say "Checking the backup opens: GnuPG asks for the backup passphrase once more"
-gpg --quiet --no-symkey-cache --decrypt "$backup" 2>/dev/null | tar -tf - >/dev/null ||
+gpgp --quiet --no-symkey-cache --decrypt "$backup" 2>/dev/null | tar -tf - >/dev/null ||
   die "The backup didn't open with that passphrase. Nothing was published; run keys.sh again."
 cp "$WORK/out/README.txt" "$BACKUP_DIR/README-$(date -u +%Y%m%d)-${FPR: -16}.txt"
 ok "Backup in $backup"

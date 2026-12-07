@@ -42,6 +42,13 @@ missing=()
 for s in ANDROID_KEYSTORE_B64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS RELEASE_GPG_PRIVATE_KEY RELEASE_GPG_PASSPHRASE; do
   if [[ -n "${!s:-}" ]] || grep -qx "$s" <<<"$secrets"; then ok "$s"; else missing+=("$s"); fi
 done
+# The backup passphrase file: checked, never read.
+pf="${LIN8X_SIGNING_PASSPHRASE_FILE:-$HOME/.config/lin8x/signing-passphrase}"
+if [[ -n "${LIN8X_SIGNING_PASSPHRASE:-}" ]]; then ok "signing passphrase (LIN8X_SIGNING_PASSPHRASE)"
+elif [[ -f "$pf" ]]; then
+  m="$(stat -c %a "$pf" 2>/dev/null || stat -f %Lp "$pf")"
+  [[ "$m" == 600 || "$m" == 400 ]] && ok "signing passphrase file ($pf)" || warn "$pf is readable by others (mode $m): chmod 600 \"$pf\""
+else warn "No signing passphrase file ($pf). keys.sh will ask for it instead."; fi
 [[ -s docs/release-key.asc && -s docs/release-key.fingerprint ]] && ok "public release key published (docs/release-key.asc)" || missing+=("docs/release-key.asc")
 if (( ${#missing[@]} )); then
   warn "Not set up yet: ${missing[*]}"

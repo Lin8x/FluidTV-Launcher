@@ -40,3 +40,14 @@ go_run() {
   docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e GOCACHE=/tmp/go-cache -e GOMODCACHE=/tmp/go-mod \
     -v "$ROOT/server:/src" -v fluidtv-go-cache:/tmp -w /src "$GO_IMAGE" "$@"
 }
+
+# The maintainer's signing passphrase (Lin8x standard): LIN8X_SIGNING_PASSPHRASE, or the file
+# ~/.config/lin8x/signing-passphrase (mode 600). It is only ever handed over on a file descriptor,
+# never printed, logged or put on a command line.
+PASS_FILE="${LIN8X_SIGNING_PASSPHRASE_FILE:-$HOME/.config/lin8x/signing-passphrase}"
+have_passphrase() { [[ -n "${LIN8X_SIGNING_PASSPHRASE:-}" || -r "$PASS_FILE" ]]; }
+# Runs "$@" with the passphrase readable on file descriptor 3 (for gpg --passphrase-fd 3).
+with_passphrase() {
+  if [[ -n "${LIN8X_SIGNING_PASSPHRASE:-}" ]]; then "$@" 3< <(printf '%s' "$LIN8X_SIGNING_PASSPHRASE")
+  else "$@" 3<"$PASS_FILE"; fi
+}
