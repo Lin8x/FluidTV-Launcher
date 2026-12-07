@@ -3,8 +3,8 @@
 Thanks for helping. Bug reports, ideas, testing on your TV box and pull requests are all welcome.
 
 FluidTV is an Android TV launcher (`app/`, Kotlin and Compose for TV) with an optional Go companion
-server (`server/`). The clickable mockup in `design/mockup/` is the spec: open
-`design/mockup/index.html` in a browser to see how every screen should look and behave.
+server (`server/`). The clickable mockup in `mockups/tv-launcher/` is the spec: open
+`mockups/tv-launcher/index.html` in a browser to see how every screen should look and behave.
 
 ## Getting started
 

@@ -120,6 +120,8 @@ else
   [[ "$(jq -r '.tag_name // ""' <<<"$newer_pre")" != "" ]] && say "  newer pre-release: $(jq -r .tag_name <<<"$newer_pre")"
 fi
 [[ "$api_src" == public ]] && say "  ${D}(public API: drafts are only visible with gh signed in)${N}"
+step "Mockups"
+while IFS= read -r l; do say "  $l"; done < <(./scripts/mockup-status.sh 2>/dev/null || true)
 step "Waiting to be released"
 say "  ${#pending[@]} commit(s) since ${tag:-the start}: $(for k in "${!groups[@]}"; do printf '%s %s  ' "${groups[$k]}" "$k"; done)"
 say "  next version ${next:-unknown (install git-cliff)}"

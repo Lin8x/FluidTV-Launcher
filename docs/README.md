@@ -14,4 +14,4 @@
 
 The development scripts are described in [scripts/README.md](../scripts/README.md), how to help in
 [CONTRIBUTING.md](../CONTRIBUTING.md), and the spec is the mockup in
-[design/mockup/](../design/mockup/).
+[mockups/tv-launcher/](../mockups/tv-launcher/).

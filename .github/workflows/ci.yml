@@ -29,6 +29,8 @@ jobs:
           path: ~/.cache/fluidtv-go
           key: go-${{ hashFiles('server/go.sum') }}
       - run: scripts/lint.sh
+      - name: Mockups (warns when an approved mockup is out of date)
+        run: scripts/mockup-status.sh || echo "::warning::An approved mockup is stale. Check it against the app and update its mockup.json (see mockups/README.md)."
       - run: scripts/test.sh unit
       - run: scripts/test.sh server
       - run: scripts/test.sh scripts

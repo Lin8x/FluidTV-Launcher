@@ -1,0 +1,30 @@
+{
+  "name": "tv-launcher",
+  "title": "FluidTV Launcher, the full mockup",
+  "artifact": "",
+  "status": "approved",
+  "approved": "2026-12-06",
+  "version": "0.2.3",
+  "commit": "410d1bd",
+  "sources": [
+    "app/src/main/java/io/github/lin8x/fluidtv/ui/Home.kt",
+    "app/src/main/java/io/github/lin8x/fluidtv/ui/Tiles.kt",
+    "app/src/main/java/io/github/lin8x/fluidtv/ui/Widgets.kt",
+    "app/src/main/java/io/github/lin8x/fluidtv/ui/Settings.kt",
+    "app/src/main/java/io/github/lin8x/fluidtv/ui/SettingsModel.kt",
+    "app/src/main/java/io/github/lin8x/fluidtv/ui/Onboard.kt",
+    "app/src/main/java/io/github/lin8x/fluidtv/ui/ObVisuals.kt",
+    "app/src/main/java/io/github/lin8x/fluidtv/ui/Lock.kt",
+    "app/src/main/java/io/github/lin8x/fluidtv/ui/ProfilePics.kt",
+    "app/src/main/java/io/github/lin8x/fluidtv/ui/SysScreens.kt",
+    "app/src/main/java/io/github/lin8x/fluidtv/ui/FilesScreen.kt",
+    "app/src/main/java/io/github/lin8x/fluidtv/ui/Browser.kt",
+    "app/src/main/java/io/github/lin8x/fluidtv/ui/SyncUi.kt",
+    "app/src/main/java/io/github/lin8x/fluidtv/ui/BackupUi.kt"
+  ],
+  "notes": [
+    "The spec every TV screen up to 0.2.3 was built from (v6l: profile pictures included).",
+    "Where the app differs on purpose, see docs/decisions.md.",
+    "No published artifact link: this mockup predates the artifact workflow. New screens get their own folder here with the artifact link."
+  ]
+}

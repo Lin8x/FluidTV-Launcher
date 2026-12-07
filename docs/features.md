@@ -1,6 +1,6 @@
 # Features
 
-Everything FluidTV does. The [design mockup](../design/mockup/) shows each screen; [decisions.md](decisions.md) covers what Android TV doesn't allow.
+Everything FluidTV does. The [design mockup](../mockups/tv-launcher/) shows each screen; [decisions.md](decisions.md) covers what Android TV doesn't allow.
 
 ## Home screen
 

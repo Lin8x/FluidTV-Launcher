@@ -1,6 +1,6 @@
 # Design decisions
 
-The clickable mockup in [`design/mockup/`](../design/mockup/) is the spec. The app builds what it
+The clickable mockup in [`mockups/tv-launcher/`](../mockups/tv-launcher/) is the spec. The app builds what it
 shows; where the mockup used sample data, the app uses your real apps, devices and files. This page
 covers where Android TV doesn't allow something, and where the app differs from the mockup on
 purpose.
