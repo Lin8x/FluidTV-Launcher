@@ -40,6 +40,7 @@ import io.github.lin8x.fluidtv.data.s
 import io.github.lin8x.fluidtv.feature.Perms
 import io.github.lin8x.fluidtv.feature.ServerFinder
 import io.github.lin8x.fluidtv.feature.requestPerm
+import kotlinx.coroutines.launch
 
 private val OB_SAVE = listOf("people", "home", "mode", "preset", "lock", "server", "phone", "homeTried")
 val OB = listOf("welcome", "name", "people", "home", "perms", "layout", "look", "remote", "lock", "connect", "done")
@@ -89,6 +90,7 @@ fun Setup(l: Layer) {
     var title = ""; var para = ""
     var prim: Pair<String, () -> Unit>? = "Next" to { go(st + 1) }
     var sec: Pair<String, () -> Unit>? = null
+    var ter: Pair<String, () -> Unit>? = null
     val body: @Composable () -> Unit
     when (s) {
         "welcome" -> {
@@ -137,6 +139,7 @@ fun Setup(l: Layer) {
                 ObChoice(o, "home", listOf(Triple("both", "Both ways", "Accessibility now, plus the ADB way as a backup"), Triple("acc", "Accessibility only", "No computer needed. A Google TV update can undo it"), Triple("adb", "ADB only", "Two minutes with a computer on your network. Always works")), "both", ::set)
                 T(if (Perms.restricted(ctl.ctx)) "This TV blocks Accessibility for apps installed from a USB drive or browser. FluidTV shows the one-time fix." else "Stuck later? Hold Home for 5 seconds to go back to the TV's own home screen.",
                     14, 500, look.tmut, Modifier.padding(top = 10.u), lines = 2)
+                if (o["home"] != "acc" && tvIp().isNotEmpty()) T("This TV's address is ${tvIp()}. You'll need it for ADB.", 14, 600, look.tfg, Modifier.padding(top = 4.u))
             }
             if (!isHome && !(a11y && o["home"] != "adb")) {
                 prim = "Set it up now" to {
@@ -151,6 +154,7 @@ fun Setup(l: Layer) {
                 }
                 sec = "Skip for now" to { go(st + 1) }
             }
+            if (o["home"] != "acc") ter = "ADB steps" to { ctl.push("adbtv") }
         }
         "perms" -> {
             val pq = o["pq"] as? List<*>
@@ -242,21 +246,21 @@ fun Setup(l: Layer) {
         }
         "connect" -> {
             title = "Your server and phone"; para = "Both are optional. FluidTV works fully on its own."
-            val found = l.d["srv"] as? String
-            LaunchedEffect(Unit) { if (l.d["srv"] == null) ServerFinder.find(ctl.ctx)?.let { l.d["srv"] = it; re() } }
+            @Suppress("UNCHECKED_CAST") val found = l.d["srvF"] as? ServerFinder.Found
+            LaunchedEffect(Unit) {
+                if (l.d["srvF"] == null) ServerFinder.scan(ctl.ctx, 6000) { f -> if (l.d["srvF"] == null) { l.d["srvF"] = f; ctl.scope.launch { re() } } }
+            }
             body = {
-                T(if (found != null) "FluidTV server found at ${found.removePrefix("http://")}" else "Looking for a FluidTV server on your network…", 16, 700, look.tmut, Modifier.padding(bottom = 8.u))
-                ObChoice(o, "server", listOf(Triple("yes", if (found != null) "Connect" else "Type its address", "Backups, file sharing, and keeping your other TVs in sync"), Triple("no", "Not now", "")), "yes", ::set)
+                T(if (found != null) "FluidTV server found: ${found.name} · ${found.address.substringAfter("://")}" else "Looking for a FluidTV server on your network…", 16, 700, look.tmut, Modifier.padding(bottom = 8.u))
+                ObChoice(o, "server", listOf(Triple("yes", if (found != null) "Link it" else "Type its address", "Backups, keeping your TVs in sync, and your phone and PC linked"), Triple("no", "Not now", "")), "yes", ::set)
                 T("Your phone", 16, 700, look.tmut, Modifier.padding(top = 14.u, bottom = 8.u))
                 ObChoice(o, "phone", listOf(Triple("later", "Later", "Settings › Notifications and phone"), Triple("now", "Pair now", "Shows a code to scan")), null, ::set)
             }
+            sec = "How do I run a server?" to { ctl.push("srvhow") }
             prim = "Next" to {
-                if (o["server"] == "yes") {
-                    val f = l.d["srv"] as? String
-                    if (f != null) { (ctl.acts["srvconnect"] ?: { _ -> ctl.set("D.server.url", f) })(f); go(st + 1) }
-                    else ctl.push("kb", "t" to "Server address (like 192.168.1.5:8686)", "v" to "http://", "url" to true, "cb" to { v: String ->
-                        (ctl.acts["srvconnect"] ?: { x -> ctl.set("D.server.url", x) })(v.trim()); go(st + 1)
-                    })
+                if (o["server"] == "yes" && ctl.D("server.url").s().isEmpty()) {
+                    // Linking ends back here; Next again moves on.
+                    if (found != null) askCode(ctl, found.address, found.fp, found.name) else ctl.push("link", "tab" to 2)
                 } else go(st + 1)
             }
         }
@@ -288,6 +292,7 @@ fun Setup(l: Layer) {
                     if (st > 0 && s != "done" && o["pq"] == null) Btn("Back", "obback") { go(st - 1) }
                     if (s != "welcome") T("Step $st of ${OB.size - 1}", 14, 600, look.tmut)
                     Spacer(Modifier.weight(1f))
+                    ter?.let { (t, f) -> Btn(t, "obter") { f() } }
                     sec?.let { (t, f) -> Btn(t, "obsec") { f() } }
                     prim?.let { (t, f) -> Btn(t, "obnext", def = s in setOf("welcome", "remote", "done", "perms") || (s == "name" && (o["name"] as? String).orEmpty().isNotBlank()), pri = true) { f() } }
                 }

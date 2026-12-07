@@ -115,7 +115,7 @@ fun ObVisual(s: String, o: Map<String, Any?>, gen: Int) {
                 T(when (who) { "me" -> "Just you. No picker at start."; "guest" -> "You and a Guest. A picker shows at start."; else -> "You, Kids and Guest. A picker shows at start." },
                     16, 600, look.tmut, Modifier.padding(top = 18.u))
             }
-            "home" -> HomeVis(on)
+            "home" -> HomeVis(on, o["home"] != "acc")
             "perms" -> androidx.compose.runtime.key(o["pi"], o["pq"]) { PermsVis(o, on, gen) }
             "layout" -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.u)) {
                 MiniLayout((o["mode"] as? String) ?: "Fluid", on); T("${o["mode"] ?: "Fluid"} mode", 17, 700, look.tmut)
@@ -164,7 +164,7 @@ private fun Welcome(on: Boolean) {
 
 /** A remote whose Home button pulses, a moving dashed line, and a TV that lights up with FluidTV. */
 @Composable
-private fun HomeVis(on: Boolean) {
+private fun HomeVis(on: Boolean, adb: Boolean) {
     val look = LocalLook.current
     val t = loop(2000, on).value; val dash = loop(1000, on).value
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -182,6 +182,9 @@ private fun HomeVis(on: Boolean) {
             }
         }
         T("Press Home → FluidTV opens", 16, 600, look.tmut, Modifier.padding(top = 16.u))
+        if (adb && tvIp().isNotEmpty()) Box(Modifier.padding(top = 12.u).clip(RoundedCornerShape(99.u)).background(Color(0x1FFFFFFF)).padding(horizontal = 14.u, vertical = 6.u)) {
+            T("This TV · ${tvIp()}", 14, 700)
+        }
     }
 }
 
