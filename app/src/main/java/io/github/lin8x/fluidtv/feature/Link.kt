@@ -41,9 +41,9 @@ object Link {
             q.firstOrNull { it.first == "n" }?.second.orEmpty())
     }.getOrNull()
 
-    /** The 6 digits both screens show: SHA-256 of "fluidtv-match:<fingerprint>:<secret>", same as the server. */
-    fun matchCode(fp: String, secret: String): String {
-        val h = MessageDigest.getInstance("SHA-256").digest("fluidtv-match:$fp:$secret".toByteArray())
+    /** The 6 digits both screens show: SHA-256 of "fluidtv-match:<fingerprint>:<code>", same as the server. */
+    fun matchCode(fp: String, code: String): String {
+        val h = MessageDigest.getInstance("SHA-256").digest("fluidtv-match:$fp:$code".toByteArray())
         val n = ((h[0].toLong() and 0xff) shl 24) or ((h[1].toLong() and 0xff) shl 16) or ((h[2].toLong() and 0xff) shl 8) or (h[3].toLong() and 0xff)
         return "%06d".format(n % 1_000_000)
     }

@@ -53,4 +53,45 @@ object ServerFinder {
             cont.invokeOnCancellation { runCatching { nm.stopServiceDiscovery(l) } }
         }
     }
+
+    /** A FluidTV device found on the network, from its mDNS record (no secrets in it). */
+    data class Found(val name: String, val address: String, val fp: String, val version: String, val kind: String)
+
+    /**
+     * Lists FluidTV servers announcing _fluidtv._tcp for [ms], calling [onFound] for each one as
+     * it resolves. Resolves one at a time: older Androids refuse to resolve two at once.
+     */
+    suspend fun scan(ctx: Context, ms: Long = 8000, onFound: (Found) -> Unit) {
+        val nm = ctx.getSystemService(NsdManager::class.java) ?: return
+        val queue = kotlinx.coroutines.channels.Channel<NsdServiceInfo>(kotlinx.coroutines.channels.Channel.UNLIMITED)
+        val l = object : NsdManager.DiscoveryListener {
+            override fun onDiscoveryStarted(t: String) {}
+            override fun onDiscoveryStopped(t: String) {}
+            override fun onStartDiscoveryFailed(t: String, e: Int) { queue.close() }
+            override fun onStopDiscoveryFailed(t: String, e: Int) {}
+            override fun onServiceLost(s: NsdServiceInfo) {}
+            override fun onServiceFound(s: NsdServiceInfo) { queue.trySend(s) }
+        }
+        runCatching { nm.discoverServices(TYPE, NsdManager.PROTOCOL_DNS_SD, l) }.onFailure { return }
+        try {
+            withTimeoutOrNull(ms) {
+                for (s in queue) {
+                    val r = withTimeoutOrNull(3000) {
+                        suspendCancellableCoroutine<NsdServiceInfo?> { cont ->
+                            @Suppress("DEPRECATION")
+                            nm.resolveService(s, object : NsdManager.ResolveListener {
+                                override fun onResolveFailed(s: NsdServiceInfo, e: Int) { if (cont.isActive) cont.resume(null) }
+                                override fun onServiceResolved(s: NsdServiceInfo) { if (cont.isActive) cont.resume(s) }
+                            })
+                        }
+                    } ?: continue
+                    val a = r.attributes.mapValues { (_, v) -> v?.decodeToString().orEmpty() }
+                    @Suppress("DEPRECATION") val host = r.host?.hostAddress ?: continue
+                    val fp = a["fp"].orEmpty()
+                    val addr = "${if (fp.isNotEmpty()) "https" else "http"}://$host:${r.port}"
+                    onFound(Found(a["n"]?.ifEmpty { null } ?: r.serviceName, addr, fp, a["v"].orEmpty(), a["kind"]?.ifEmpty { null } ?: "server"))
+                }
+            }
+        } finally { runCatching { nm.stopServiceDiscovery(l) } }
+    }
 }

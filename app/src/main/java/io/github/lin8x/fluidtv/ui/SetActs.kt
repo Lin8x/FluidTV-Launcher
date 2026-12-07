@@ -133,6 +133,14 @@ fun Ctl.setAct(a: String) {
         "setdef" -> push("deflaunch")
         "homestatus" -> if (Perms.restricted(ctx) && !isDefaultHome()) push("restricted") else toast(homeStatus())
         "homeesc" -> escapeHome()
+        "devlist" -> push("devices")
+        "devlink" -> push("link")
+        "srvhow", "pclink" -> push("srvhow")
+        "steam" -> push("steam")
+        "moonlight" -> useMoonlight(this)
+        "tvaddr" -> toast(tvIp().ifEmpty { "Not connected to a network" }.let { if (it.contains('.')) "This TV is $it on your network" else it })
+        "adbtv" -> push("adbtv")
+        "phonepage" -> { clearL(); go("phone") }
         "homeback" -> takeHomeBack()
         "srcqr" -> push("qr", "t" to "Source code", "url" to "https://github.com/Lin8x/FluidTV-Launcher",
             "sub" to "Scan to open the code on your phone. Apache-2.0: you can read, change and share it.")

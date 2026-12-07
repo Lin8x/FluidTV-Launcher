@@ -165,6 +165,7 @@ fun defD(): JsonObject = jo(
     "wgConf" to "", "killsw" to 0, "dns" to "Private",
     "randMac" to 1, "netBlock" to emptyMap<String, Any>(),
     "enc" to 1, "encMode" to "Standard", "crash" to "Off", "atRest" to 1, "pinKey" to 1, "autoWipe" to 0,
+    "syncEvery" to "Live (about 1 second)", "pcWake" to 1, "steamTile" to 0,
     "home" to "Both", "backup" to "Every change", "channel" to "Stable", "autoUpd" to 0,
     "bkComp" to "Maximum", "bkKeep" to "Last 30", "bkLast" to 0L,
     "br" to jo("on" to 1, "engine" to "DuckDuckGo", "ads" to 1, "nav" to "Smart focus", "reader" to 1, "priv" to 0,

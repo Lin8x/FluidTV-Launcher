@@ -24,7 +24,11 @@ fun Ctl.openItem(it: Item) {
         it.go != null -> { clearL(); go(it.go) }
         it.src == "photo" -> push("photo", "src" to it.uri)
         it.src == "web" -> openWeb(it.url ?: return, it.name)
-        else -> launchApp(it)
+        else -> {
+            // Steam Link: wake the gaming PC first, so it's up by the time Steam Link looks for it.
+            if (it.pkg == STEAM_LINK && D("pcWake").b() && D("pc.mac").s().isNotEmpty()) io.github.lin8x.fluidtv.feature.Wol.send(D("pc.mac").s(), D("pc.ip").s())
+            launchApp(it)
+        }
     }
 }
 

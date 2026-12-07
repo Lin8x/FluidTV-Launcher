@@ -67,7 +67,7 @@ fun TvsScreen() {
         Row(Modifier.padding(start = 64.u, end = 52.u, top = 34.u), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 T("Your TVs", 40, 800)
-                T("${ctl.tvCount()} TVs · " + when (ctl.D("syncMode").s()) { "Off" -> "sync is off"; "Everything" -> "everything is shared"; else -> "some things are shared" } +
+                T("${ctl.tvCount()} TV${if (ctl.tvCount() == 1) "" else "s"} · " + when (ctl.D("syncMode").s()) { "Off" -> "sync is off"; "Everything" -> "everything is shared"; else -> "some things are shared" } +
                     if (ctl.D("server.url").s().isEmpty()) " · connect your FluidTV server to see your other TVs" else "", 16, 500, look.tmut)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.u)) {

@@ -52,6 +52,7 @@ object SettingsModel {
         Grp("Home screen", "grid", "Categories, favourites, start-up app", listOf("Home and categories", "Start-up")),
         Grp("Profiles", "user", "Who uses this TV, picker at start, guest apps", listOf("Profiles")),
         Grp("Notifications and phone", "bell", "Pop-ups, phone pairing, sharing", listOf("Notifications", "Phone", "Sharing")),
+        Grp("Devices and linking", "remote", "Server, phone, gaming PC, this TV's address", listOf("Linked devices", "FluidTV server", "Gaming PC", "This TV")),
         Grp("Privacy and security", "lock", "Lock, decoy, network, encryption", listOf("Lock", "Decoy mode", "Privacy", "Network", "Encryption")),
         Grp("System", "pulse", "Performance, default launcher, backups, sync, browser, reset, about",
             listOf("Performance", "Home button", "Permissions", "Screenshots and recording", "Backup and server", "TVs and sync", "Browser", "Reset", "About and updates")),
@@ -353,21 +354,50 @@ object SettingsModel {
                 Ac("Add a backup place", "bkadd"),
                 Hd("Schedule and file"),
                 Cy("D.bkComp", "Compression", listOf("Maximum", "Balanced", "Fast"), h = "Maximum makes the smallest file and takes a few extra seconds."),
-                Cy("D.backup", "How often", listOf("Every change", "Daily", "Weekly", "Off")),
+                Cy("D.backup", "How often", io.github.lin8x.fluidtv.data.BackupRules.CHOICES, h = "Skips a backup if nothing changed."),
                 Cy("D.bkKeep", "Keep", listOf("Last 5", "Last 30", "Forever")),
                 Ac("Back up now", "bknow", if (on == 1) "Sends one backup to the place that is on." else "Sends one backup to all $on places that are on.", { cc -> cc.D("bkLast").l().let { if (it > 0) ago(it) else "Never" } }),
                 Ac("Save a backup file to Files", "bkfile"),
                 Ac("Restore from a file…", "bkrestore"),
                 Ac("Restore an earlier version", "bkver"))
         }),
-        Sec("TVs and sync", "remote", sum = { c -> if (c.D("syncMode").s() == "Off") "Off" else "${c.tvCount()} TVs · ${c.D("syncMode").s().lowercase()}" }, rows = { c ->
+        Sec("Linked devices", "remote", sum = { c -> "${LinkUi.count(c)} connected" }, rows = { _ ->
+            listOf(
+                Nt("Your server, phone and PCs stay connected by themselves. Each one has its own key, and you can remove any of them at any time."),
+                Ac("See linked devices", "devlist", v = { c -> "${LinkUi.count(c)} connected" }),
+                Ac("Link a device", "devlink"))
+        }),
+        Sec("FluidTV server", "layers", sum = { c -> c.D("server.url").s().let { if (it.isEmpty()) "Not set up" else "Linked · " + it.substringAfter("://") } }, rows = { _ ->
+            listOf(
+                Nt("The server keeps your backups, keeps your TVs in sync, and keeps your phone and PC linked even when the TV is off. It's optional, and it only ever stores encrypted data."),
+                Ac("How to run it", "srvhow", "Docker, Linux, macOS or Windows. Port 8686."),
+                Ac("Link a server", "devlink"))
+        }),
+        Sec("Gaming PC", "pad", sum = { c -> c.D("pc.name").s().ifEmpty { if (c.D("pc.mac").s().isEmpty()) "Not set up" else "Your PC" } }, rows = { _ ->
+            listOf(
+                Nt("Play your PC games on the TV with Steam Link, or Moonlight if your PC runs Sunshine. FluidTV can wake your PC first."),
+                Ac("Set up Steam Link", "steam"),
+                Tg("D.pcWake", "Wake my PC when I open Steam", h = "Wake-on-LAN. Turn it on in your PC's BIOS and its network card settings, and add the PC in Settings › Widgets › Gaming PC."),
+                Tg("D.steamTile", "Show a Steam tile on Home", set = { c, v -> c.set("D.steamTile", if (v) 1 else 0); steamTile(c, v) }),
+                Ac("Link my gaming PC", "pclink", "Run the FluidTV server on the PC: it stays linked, and FluidTV knows when it's awake."),
+                Ac("Use Moonlight instead", "moonlight"))
+        }),
+        Sec("This TV", "play", sum = { _ -> tvIp().ifEmpty { "Not connected" } }, rows = { _ ->
+            listOf(
+                Ac("Address", "tvaddr", v = { _ -> tvIp().ifEmpty { "Not connected" } }),
+                Ac("ADB from your PC", "adbtv", "Lifts Android's Accessibility block and sets up the Home button from a computer."),
+                Ac("Phone page", "phonepage", v = { c -> io.github.lin8x.fluidtv.feature.Remote.base(c)?.substringAfter("://") ?: "Off" }))
+        }),
+        Sec("TVs and sync", "remote", sum = { c -> if (c.D("syncMode").s() == "Off") "Off" else "${tvs(c.tvCount())} · ${c.D("syncMode").s().lowercase()}" }, rows = { c ->
             listOf(
                 Nt("All your TVs share one sync group. When you change something on one TV, the others get it within seconds through your server, or within a few minutes through a backup place. Everything is end-to-end encrypted with a key only your TVs have."),
-                Ac("Your TVs", "tvs", "See each TV, when it last synced, and what it keeps for itself.", { cc -> "${cc.tvCount()} TVs" }),
+                Ac("Your TVs", "tvs", "See each TV, when it last synced, and what it keeps for itself.", { cc -> tvs(cc.tvCount()) }),
                 Ac("Add another TV", "tvadd", "Shows six words. Type them on the new TV during setup and it copies everything from here."),
                 Ac("How sync works", "synchow"),
                 Hd("What to sync"),
                 Cy("D.syncMode", "Keep in sync", listOf("Everything", "Choose what", "Off"), h = "Everything: every TV looks and works the same. Choose what: pick below."),
+                Cy("D.syncEvery", "How often to sync", io.github.lin8x.fluidtv.data.SyncRules.CHOICES, whenF = { cc -> cc.D("syncMode").s() != "Off" },
+                    h = "Live uses one open connection to your server, so changes show up in about a second without using the network the rest of the time. Without a server, the fastest is every minute."),
             ) + c.D("syncWhat").obj().keys.map { k -> Tg("D.syncWhat.$k", k, whenF = { cc -> cc.D("syncMode").s() == "Choose what" }) } + listOf(
                 Tg("D.syncLocal", "Each TV keeps its own network, display and sound", whenF = { cc -> cc.D("syncMode").s() != "Off" },
                     h = "Never synced: Wi-Fi and VPN, Home button method, storage folders and this TV's name. You can mark more on each TV."),
@@ -412,3 +442,5 @@ object SettingsModel {
 
     val PERM_KEYS = PERMS.map { it.first }
 }
+
+private fun tvs(n: Int) = if (n == 1) "1 TV" else "$n TVs"
