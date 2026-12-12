@@ -1,5 +1,7 @@
 package io.github.lin8x.fluidtv.ui
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.runtime.getValue
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -115,7 +117,7 @@ fun ObVisual(s: String, o: Map<String, Any?>, gen: Int) {
                 T(when (who) { "me" -> "Just you. No picker at start."; "guest" -> "You and a Guest. A picker shows at start."; else -> "You, Kids and Guest. A picker shows at start." },
                     16, 600, look.tmut, Modifier.padding(top = 18.u))
             }
-            "home" -> HomeVis(on, o["home"] != "acc")
+            "home" -> if (o["home"] != "acc") AdbGuideVis() else HomeVis(on, false)
             "perms" -> androidx.compose.runtime.key(o["pi"], o["pq"]) { PermsVis(o, on, gen) }
             "layout" -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.u)) {
                 MiniLayout((o["mode"] as? String) ?: "Fluid", on); T("${o["mode"] ?: "Fluid"} mode", 17, 700, look.tmut)
@@ -187,6 +189,49 @@ private fun HomeVis(on: Boolean, adb: Boolean) {
         }
     }
 }
+
+/** Setup's Home step with ADB chosen: the whole ADB guide in the panel, so nobody has to go looking for it. */
+@Composable
+private fun AdbGuideVis() {
+    val ctl = LocalCtl.current; val look = LocalLook.current
+    val done by androidx.compose.runtime.produceState(io.github.lin8x.fluidtv.feature.Perms.a11yOn(ctl.ctx)) {
+        while (true) { kotlinx.coroutines.delay(1500); value = io.github.lin8x.fluidtv.feature.Perms.a11yOn(ctl.ctx) }
+    }
+    Column(Modifier.fillMaxSize().padding(horizontal = 26.u, vertical = 22.u), verticalArrangement = Arrangement.spacedBy(8.u)) {
+        T("ADB in 5 steps · about 2 minutes", 17, 800)
+        OB_ADB_STEPS.forEachIndexed { i, t ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.u)) {
+                Box(Modifier.size(22.u).clip(CircleShape).background(look.acc.copy(alpha = .25f)), contentAlignment = Alignment.Center) { T("${i + 1}", 12, 800, look.acc) }
+                Column(Modifier.weight(1f)) {
+                    T(t, 13, 500, lines = 2)
+                    if (i == 2) Box(Modifier.padding(top = 4.u).fillMaxWidth().clip(RoundedCornerShape(8.u)).background(Color(0x40000000)).padding(horizontal = 8.u, vertical = 6.u)) {
+                        androidx.compose.foundation.text.BasicText(adbCommand(tvIp()), style = androidx.compose.ui.text.TextStyle(color = look.tfg, fontSize = 10.f, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace), maxLines = 3)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        if (done) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.u)) {
+            Box(Modifier.size(30.u).clip(CircleShape).background(Color(0xFF2FBF71)), contentAlignment = Alignment.Center) { T("✓", 16, 800, Color.White) }
+            T("Done, your PC set it up", 16, 800)
+        } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.u)) {
+            Column(Modifier.weight(1f)) {
+                T(if (tvIp().isNotEmpty()) "This TV · ${tvIp()}" else "This TV · not on a network", 15, 800)
+                T("Scan for these steps on your phone", 12, 500, look.tmut)
+            }
+            Qr("https://github.com/Lin8x/FluidTV-Launcher/blob/main/docs/adb.md", 74)
+        }
+    }
+}
+
+/** The short steps setup shows (the full ones are on the ADB screen, ADB_STEPS). */
+val OB_ADB_STEPS = listOf(
+    "On this TV: Settings › System › About. Press OK on Android TV OS build 7 times.",
+    "Back › Developer options › turn on Network debugging (or Wireless debugging).",
+    "On a PC on the same Wi-Fi, paste this in a terminal:",
+    "On the TV, pick Always allow from this computer.",
+    "When the PC says Done, press Next here.",
+)
 
 /** A dashed line whose dashes march to the right. */
 @Composable

@@ -74,7 +74,7 @@ fun widgetOpen(ctl: Ctl, k: String) {
 
 fun wakePc(ctl: Ctl) {
     val mac = ctl.D("pc.mac").s()
-    if (mac.isBlank()) { ctl.toast("Add your PC's network address in Settings › Widgets › Gaming PC"); return }
+    if (mac.isBlank()) { ctl.toast("Add your PC's address in Settings › Devices and linking › Gaming PC"); return }
     io.github.lin8x.fluidtv.feature.Wol.send(mac, ctl.D("pc.ip").s())
     ctl.toast("Wake-on-LAN sent to ${ctl.D("pc.name").s().ifEmpty { "your PC" }}")
 }
@@ -200,7 +200,7 @@ fun WidgetCard(k: String, w: Int = 240, h: Int = 140, moving: Boolean = false) {
             } ?: run { T("Nothing playing", 20, 700); Small("Needs notification access") }
             "cal" -> FluidApp.app.live.cal.next?.let { e -> T(e.second, 20, 700); Small(e.first) } ?: run { T("No events", 20, 700); Small("Add a calendar link in Widgets") }
             "system" -> { val s = remember(live.minute) { live.sys() }; T("${live.fmt(s.memUsed)} of ${live.fmt(s.memTotal)}", 20, 700); Small((s.tempC?.let { "$it°C · " } ?: "") + "FluidTV uses ${live.fmt(s.own)}") }
-            "pc" -> { T(ctl.D("pc.name").s().ifEmpty { "Your PC" } + if (FluidApp.app.live.pcOnline) " online" else "", 20, 700); Small(if (ctl.D("pc.mac").s().isBlank()) "Set it up in Settings › Widgets" else "OK to wake and stream") }
+            "pc" -> { T(ctl.D("pc.name").s().ifEmpty { "Your PC" } + if (FluidApp.app.live.pcOnline) " online" else "", 20, 700); Small(if (ctl.D("pc.mac").s().isBlank()) "Set it up in Settings › Devices and linking › Gaming PC" else "OK to wake and stream") }
             "backup" -> { val t = ctl.D("bkLast").l(); T(if (t > 0) "Backed up" else "Not backed up", 20, 700); Small(if (t > 0) ago(t) + " · encrypted" else "Add a place in Backup and server") }
             "clock" -> { T(clockText(ctl, live.minute), 44, 800, look.clk); Small(todayText(live.minute)) }
             "photo" -> PhotoFrame(Modifier.fillMaxWidth().height((h - 60).u))

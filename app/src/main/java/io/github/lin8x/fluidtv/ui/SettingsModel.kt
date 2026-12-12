@@ -149,7 +149,7 @@ object SettingsModel {
                     Cy("h24", "Clock format", listOf("12-hour", "24-hour"), idx = true), Cy("unit", "Temperature", listOf("°F", "°C"), set = { cc, v -> cc.set("unit", v); io.github.lin8x.fluidtv.FluidApp.app.live.refreshWeather(true) }),
                     Ac("Weather location", "wxloc", v = { cc -> cc.D("loc").s().ifEmpty { "Not set" } }),
                     Ac("Calendar link (.ics)", "calurl", "Paste or type the private iCal link from your calendar. Only FluidTV reads it, every 15 minutes.", { cc -> if (cc.D("calUrl").s().isEmpty()) "Not set" else "Set" }),
-                    Ac("Gaming PC", "pcset", "Its name, network address and MAC address, for Wake-on-LAN and the online check.", { cc -> cc.D("pc.name").s().ifEmpty { "Not set" } }))
+                    Ac("Gaming PC", "pcset", "Its name, network address and MAC address, for Wake-on-LAN and the online check. Same setting as Devices and linking › Gaming PC.", { cc -> cc.D("pc.name").s().ifEmpty { "Not set" } }))
         }),
         Sec("Screensaver", "moon", sum = { c -> if (c.str("saver") == "Never") "Off" else "After ${c.str("saver")} · ${c.str("ss.src")}" }, rows = { c ->
             listOf(
@@ -378,9 +378,11 @@ object SettingsModel {
             listOf(
                 Nt("Play your PC games on the TV with Steam Link, or Moonlight if your PC runs Sunshine. FluidTV can wake your PC first."),
                 Ac("Set up Steam Link", "steam"),
-                Tg("D.pcWake", "Wake my PC when I open Steam", h = "Wake-on-LAN. Turn it on in your PC's BIOS and its network card settings, and add the PC in Settings › Widgets › Gaming PC."),
+                Tg("D.pcWake", "Wake my PC when I open Steam", h = "Wake-on-LAN. Turn it on in your PC's BIOS and its network card settings, and add the PC's address below."),
+                Ac("PC's network address (for waking it)", "pcset", "Its name, IP address and MAC address (on Windows: ipconfig /all, \"Physical Address\"; Linux: ip link). Android doesn't let apps look the MAC up, so type it once. No FluidTV server needed.",
+                    { cc -> cc.D("pc.mac").s().ifEmpty { "Not set" } }),
                 Tg("D.steamTile", "Show a Steam tile on Home", set = { c, v -> c.set("D.steamTile", if (v) 1 else 0); steamTile(c, v) }),
-                Ac("Link my gaming PC", "pclink", "Run the FluidTV server on the PC: it stays linked, and FluidTV knows when it's awake."),
+                Ac("Optional: link your PC with the FluidTV server", "pclink", "Lets the TV see when your PC is awake. Not needed for Steam Link or waking it."),
                 Ac("Use Moonlight instead", "moonlight"))
         }),
         Sec("This TV", "play", sum = { _ -> tvIp().ifEmpty { "Not connected" } }, rows = { _ ->

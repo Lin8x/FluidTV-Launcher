@@ -91,6 +91,7 @@ fun Setup(l: Layer) {
     var prim: Pair<String, () -> Unit>? = "Next" to { go(st + 1) }
     var sec: Pair<String, () -> Unit>? = null
     var ter: Pair<String, () -> Unit>? = null
+    var hiNext = false // the Home step: the PC finished the ADB setup, so Next lights up
     val body: @Composable () -> Unit
     when (s) {
         "welcome" -> {
@@ -127,7 +128,10 @@ fun Setup(l: Layer) {
             }
         }
         "home" -> {
-            val isHome = ctl.isDefaultHome(); val a11y = Perms.a11yOn(ctl.ctx)
+            // With ADB chosen, notice within a couple of seconds when the PC has set the TV up.
+            val tick = if (o["home"] != "acc") androidx.compose.runtime.produceState(0) { while (true) { kotlinx.coroutines.delay(1500); value++ } }.value else 0
+            val isHome = ctl.isDefaultHome(); val a11y = tick >= 0 && Perms.a11yOn(ctl.ctx)
+            val pcDone = a11y && o["home"] != "acc"
             title = "Make Home open FluidTV"
             para = when {
                 isHome -> "Done: FluidTV is your home app. Pressing Home on your remote opens it."
@@ -137,12 +141,17 @@ fun Setup(l: Layer) {
             }
             body = {
                 ObChoice(o, "home", listOf(Triple("both", "Both ways", "Accessibility now, plus the ADB way as a backup"), Triple("acc", "Accessibility only", "No computer needed. A Google TV update can undo it"), Triple("adb", "ADB only", "Two minutes with a computer on your network. Always works")), "both", ::set)
-                T(if (Perms.restricted(ctl.ctx)) "This TV blocks Accessibility for apps installed from a USB drive or browser. FluidTV shows the one-time fix." else "Stuck later? Hold Home for 5 seconds to go back to the TV's own home screen.",
-                    14, 500, look.tmut, Modifier.padding(top = 10.u), lines = 2)
-                if (o["home"] != "acc" && tvIp().isNotEmpty()) T("This TV's address is ${tvIp()}. You'll need it for ADB.", 14, 600, look.tfg, Modifier.padding(top = 4.u))
+                T(when {
+                    o["home"] != "acc" -> "The steps are on the left. Doing it later? They're always in Settings › Devices and linking › This TV."
+                    Perms.restricted(ctl.ctx) -> "This TV blocks Accessibility for apps installed from a USB drive or browser. FluidTV shows the one-time fix."
+                    else -> "Stuck later? Hold Home for 5 seconds to go back to the TV's own home screen."
+                }, 14, 500, look.tmut, Modifier.padding(top = 10.u), lines = 2)
             }
-            if (!isHome && !(a11y && o["home"] != "adb")) {
-                prim = "Set it up now" to {
+            hiNext = pcDone
+            if (pcDone) {
+                prim = "Next" to { go(st + 1) }
+            } else if (!isHome && !(a11y && o["home"] != "adb")) {
+                prim = (if (o["home"] != "acc") "Set it up" else "Set it up now") to {
                     o["homeTried"] = "1"
                     ctl.askHomeRole { ok ->
                         when {
@@ -152,9 +161,9 @@ fun Setup(l: Layer) {
                         }
                     }
                 }
-                sec = "Skip for now" to { go(st + 1) }
+                sec = (if (o["home"] != "acc") "Skip" else "Skip for now") to { go(st + 1) }
             }
-            if (o["home"] != "acc") ter = "ADB steps" to { ctl.push("adbtv") }
+            if (o["home"] != "acc") ter = "Bigger steps" to { ctl.push("adbtv") }
         }
         "perms" -> {
             val pq = o["pq"] as? List<*>
@@ -290,11 +299,12 @@ fun Setup(l: Layer) {
                 Spacer(Modifier.height(26.u))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.u)) {
                     if (st > 0 && s != "done" && o["pq"] == null) Btn("Back", "obback") { go(st - 1) }
-                    if (s != "welcome") T("Step $st of ${OB.size - 1}", 14, 600, look.tmut)
+                    // Four buttons fill the row (the Home step with ADB): the step count makes room.
+                    if (s != "welcome" && !(ter != null && sec != null && prim != null)) T("Step $st of ${OB.size - 1}", 14, 600, look.tmut)
                     Spacer(Modifier.weight(1f))
                     ter?.let { (t, f) -> Btn(t, "obter") { f() } }
                     sec?.let { (t, f) -> Btn(t, "obsec") { f() } }
-                    prim?.let { (t, f) -> Btn(t, "obnext", def = s in setOf("welcome", "remote", "done", "perms") || (s == "name" && (o["name"] as? String).orEmpty().isNotBlank()), pri = true) { f() } }
+                    prim?.let { (t, f) -> Btn(t, "obnext", def = s in setOf("welcome", "remote", "done", "perms") || (s == "name" && (o["name"] as? String).orEmpty().isNotBlank()) || (s == "home" && hiNext), pri = true) { f() } }
                 }
             }
         }
