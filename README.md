@@ -164,23 +164,24 @@ Home, so FluidTV takes the Home button another way (**Settings › System › Ho
 - **Accessibility (no computer):** set **Method** to **Accessibility** and turn on FluidTV in
   Android's Accessibility settings. FluidTV then catches the Home button. Google TV updates have
   broken this before.
-- **ADB (dependable):** from a computer, make FluidTV the home app and turn off the stock launcher:
+- **ADB (dependable):** from a computer, make FluidTV the home app and turn off the stock launcher.
+  Paste this in a terminal; it finds the TV by itself and tells you what to press:
 
   ```bash
-  ./scripts/adb-setup.sh 192.168.1.50 --replace
+  curl -fsSL https://raw.githubusercontent.com/Lin8x/FluidTV-Launcher/main/scripts/adb-setup.sh | bash -s -- --replace
   ```
 
-  `--undo` gives Home back to Google TV. Without the script, the two commands are in
-  [docs/installation.md](docs/installation.md#make-fluidtv-the-home-button).
+  `--undo` gives Home back to Google TV. Step by step for Linux, Mac and Windows:
+  [docs/adb.md](docs/adb.md).
 
 **If the Accessibility switch turns itself off** (it did on the onn): Android 13 and newer block
 Accessibility for apps installed from a USB drive, a browser or a file manager ("restricted
 setting"). Phones have an "Allow restricted settings" menu; Google TV doesn't. FluidTV notices and
 shows the one-time fix, with a QR code. From a computer on the same Wi-Fi it's one command, which
-also grants the permissions some boxes hide:
+also grants the permissions some boxes hide ([step by step](docs/adb.md)):
 
 ```bash
-./scripts/adb-setup.sh 192.168.1.50
+curl -fsSL https://raw.githubusercontent.com/Lin8x/FluidTV-Launcher/main/scripts/adb-setup.sh | bash
 ```
 
 <p align="center">
@@ -339,7 +340,7 @@ and backups from older versions always open.
 ./scripts/build.sh docker     # the server image
 ./scripts/dev.sh android      # install on a connected TV and stream its log
 ./scripts/emulator.sh         # an onn-like Google TV emulator with FluidTV on it
-./scripts/adb-setup.sh <TV>   # set FluidTV up on a TV from your computer
+./scripts/adb-setup.sh        # set FluidTV up on a TV from your computer (finds it by itself)
 ./scripts/test.sh             # every test
 ./scripts/check.sh            # lint and every test, like CI
 ```
@@ -353,6 +354,7 @@ The server also builds as static Linux binaries (amd64 and arm64). More in
 |---|---|
 | 📺 [Features](docs/features.md) | Everything FluidTV does |
 | 📦 [Installation](docs/installation.md) | Every way to install it, the Home button, hidden permissions, uninstalling |
+| 🔌 [ADB from a computer](docs/adb.md) | Numbered steps for Linux, Mac and Windows: one command sets the TV up |
 | 🔄 [Updating](docs/updating.md) | Updates for the app and the server, channels, going back |
 | 💾 [Backups and sync](docs/backups.md) | Backup places, Google Drive, restoring, sync between TVs |
 | 🏠 [Self-hosting](docs/self-hosting.md) | The FluidTV server: Compose, Portainer, binaries, settings |

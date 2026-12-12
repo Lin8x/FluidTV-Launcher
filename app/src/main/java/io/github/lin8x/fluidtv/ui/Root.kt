@@ -61,12 +61,9 @@ fun itemColors(ctl: Ctl, it: Item?): Pair<Color, Color> {
 @Composable
 fun FluidRoot(ctl: Ctl) {
     if (!ctl.ready) { Box(Modifier.fillMaxSize().background(Color(0xFF07090F))); return }
-    // Only "Match the app" accent depends on the focused tile. Reading ctl.cur here otherwise would
-    // rebuild the theme, and so every tile and text, on each press of the D-pad.
-    val matchOn = ctl.S["acc"].i(0) == io.github.lin8x.fluidtv.data.ACC_MATCH
-    // Settles first (80 ms), so holding the D-pad across a row rebuilds the theme once, not per tile.
-    val matchId = if (matchOn && ctl.tintOn) settledCur(ctl) else null
-    val look = rememberLook(ctl, matchId?.let { ctl.item(it) }?.let { itemColors(ctl, it).second })
+    // The theme never depends on the focused tile: focus changes no colours (only the opt-in
+    // background tint, in WallLayer, follows it).
+    val look = rememberLook(ctl, null)
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner) {
         val obs = LifecycleEventObserver { _, e ->

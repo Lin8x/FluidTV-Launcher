@@ -100,7 +100,8 @@ object SettingsModel {
             listOf(
                 Cy("mode", "Layout mode", listOf("Fluid", "X", "P", "S"), h = "Fluid: big top area and rows. X: flat tiles. P: icons over full-screen art. S: one big row with round shortcuts underneath."),
                 Cy("theme", "Theme", listOf("Dark", "Light", "Auto"), h = "Auto is light from 7 AM to 7 PM."),
-                Cy("acc", "Accent colour", ACCENT_NAMES, idx = true, h = "\"Match app\" takes the colour of whatever is selected."),
+                Cy("acc", "Accent colour", ACCENT_NAMES, idx = true, h = "Used for the focus ring and highlights. Focus never changes it."),
+                Tg("tintBg", "Tint the background with the focused app", h = "Off: the background stays your wallpaper wherever focus goes. On: it takes the colours of the app you move to."),
                 Cy("hero", "Top area", listOf("Large", "Small", "Off"), whenF = { c -> c.str("mode") == "Fluid" }, h = "The big area that shows the selected app."),
                 Ac("Background and wallpaper", "bgsec"))
         }),

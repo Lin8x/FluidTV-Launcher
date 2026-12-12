@@ -78,7 +78,7 @@ every Down and Up moves exactly one row. `./scripts/adb-perf.sh -` measures how 
 is (`--headless` emulators render with a software GPU, so compare numbers from the same setup).
 
 To set FluidTV up on a real TV from your computer (restricted settings, Accessibility, hidden
-permissions, optionally the ADB home), use `./scripts/adb-setup.sh <TV address>`.
+permissions, optionally the ADB home), use `./scripts/adb-setup.sh` (it finds the TV by itself; [docs/adb.md](adb.md)).
 
 ## The server
 

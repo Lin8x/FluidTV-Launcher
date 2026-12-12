@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.lin8x.fluidtv.R
 import io.github.lin8x.fluidtv.data.ACCENTS
-import io.github.lin8x.fluidtv.data.ACC_MATCH
 import io.github.lin8x.fluidtv.data.at
 import io.github.lin8x.fluidtv.data.b
 import io.github.lin8x.fluidtv.data.i
@@ -65,7 +64,8 @@ fun themeDark(s: JsonObject): Boolean = when (s.at("theme").s("Dark")) {
 fun buildLook(s: JsonObject, matchColor: Color?, lowRam: Boolean, smallRam: Boolean = lowRam): Look {
     val dark = themeDark(s)
     val accIx = s.at("acc").i(0)
-    val acc = if (accIx == ACC_MATCH) (matchColor ?: Color(ACCENTS[0].dark)) else Color(ACCENTS.getOrElse(accIx) { ACCENTS[0] }.let { if (dark) it.dark else it.light })
+    // Focus never changes the accent: "Match app" (from before 0.2.5) is the first accent.
+    val acc = Color(ACCENTS.getOrElse(accIx) { ACCENTS[0] }.let { if (dark) it.dark else it.light })
     val tbg = if (dark) Color(0xFF07090F) else Color(0xFFEEF1F6)
     val tfg = if (dark) Color(0xFFEEF1F8) else Color(0xFF10131A)
     val tmut = if (dark) Color(0xFF98A1B6) else Color(0xFF586074)
@@ -77,7 +77,7 @@ fun buildLook(s: JsonObject, matchColor: Color?, lowRam: Boolean, smallRam: Bool
         dark, tbg, tfg, tmut, card, card2, acc,
         ring = if (t("ring")) acc else tfg,
         sel = if (t("sel")) acc else tfg,
-        selfg = if (t("sel")) (if (dark || accIx == ACC_MATCH) Color(0xFF07090F) else Color.White) else tbg,
+        selfg = if (t("sel")) (if (dark) Color(0xFF07090F) else Color.White) else tbg,
         clk = if (t("clock")) acc else tfg,
         rowt = if (t("rowt")) acc else tfg,
         bar = if (t("bars")) acc else tfg,
@@ -95,7 +95,7 @@ fun buildLook(s: JsonObject, matchColor: Color?, lowRam: Boolean, smallRam: Bool
         rowt_ = s.at("rowt").b(), bars = s.at("bars").s("Continue row only"),
         pbStyle = s.at("pb.style").s("Line"), pbPos = s.at("pb.pos").s("Inside bottom"), pbH = s.at("pb.h").i(3),
         pbCol = s.at("pb.col").s("Accent"), pbTrack = s.at("pb.track").b(), pbPct = s.at("pb.pct").b(),
-        glowBg = t("glow"), match = accIx == ACC_MATCH,
+        glowBg = t("glow"), match = false,
     )
 }
 

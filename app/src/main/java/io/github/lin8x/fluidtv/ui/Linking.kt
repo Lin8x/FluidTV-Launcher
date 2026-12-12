@@ -444,30 +444,51 @@ fun useMoonlight(ctl: Ctl) {
 
 @Composable
 fun AdbTv() {
-    val ctl = LocalCtl.current; val look = LocalLook.current
-    val ip = tvIp().ifEmpty { "<TV address>" }
-    CardBox("ADB from your PC", "Lifts Android's Accessibility block and can make Home always open FluidTV. Once, from a computer on the same Wi-Fi.", 960) {
-        Row(Modifier.padding(horizontal = 16.u), horizontalArrangement = Arrangement.spacedBy(24.u)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.u)) {
-                listOf(
-                    "On the TV: Settings › System › About, press OK on Android TV OS build 7 times.",
-                    "Settings › System › Developer options: turn on Network debugging.",
-                    "On your PC, in FluidTV's folder: ./scripts/adb-setup.sh $ip",
-                    "On the TV, choose Allow when it asks about debugging.",
-                ).forEachIndexed { i, t ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.u)) { T("${i + 1}", 17, 800, look.acc); T(t, 16, 500, lines = 2) }
-                }
-                Spacer(Modifier.height(6.u))
-                T("This TV: $ip · port 5555", 22, 800)
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Qr("adb connect $ip:5555\n./scripts/adb-setup.sh $ip", 200)
-                T("Scan to copy the commands", 13, 600, look.tmut, Modifier.padding(top = 6.u))
-            }
-        }
+    val ctl = LocalCtl.current
+    CardBox("Set up with a computer (ADB)", "Once, from any computer on the same Wi-Fi. It lets FluidTV use the Home button and lifts Android's \"Restricted setting\" block.", 1180) {
+        AdbSteps()
         Spacer(Modifier.height(12.u))
         Btn("Done", "at_done", def = true) { ctl.pop() }
     }
+}
+
+/** The numbered ADB steps with this TV's address and the one command to paste (the same on every ADB screen). */
+@Composable
+fun AdbSteps(replace: Boolean = false) {
+    val look = LocalLook.current
+    val ip = tvIp()
+    val cmd = adbCommand(ip, replace)
+    Row(Modifier.padding(horizontal = 16.u), horizontalArrangement = Arrangement.spacedBy(26.u)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.u)) {
+            ADB_STEPS.forEachIndexed { i, t ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.u)) { T("${i + 1}", 18, 800, look.acc); T(t, 16, 500, lines = 3) }
+                if (i == 2) Box(Modifier.padding(start = 26.u).clip(RoundedCornerShape(10.u)).background(look.card2).padding(horizontal = 14.u, vertical = 10.u)) {
+                    androidx.compose.foundation.text.BasicText(cmd, style = androidx.compose.ui.text.TextStyle(color = look.tfg, fontSize = 15.f, fontFamily = FontFamily.Monospace), maxLines = 3)
+                }
+            }
+            T("Network debugging lets a computer on your home Wi-Fi change this TV's settings while it's on. Turn it off again in Developer options when you're done.", 14, 500, look.tmut, lines = 3)
+            T(if (ip.isNotEmpty()) "This TV: $ip" else "This TV's address: Settings › Network & Internet › your Wi-Fi", 20, 800)
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Qr(cmd, 210)
+            T("Scan to copy the command", 13, 600, look.tmut, Modifier.padding(top = 6.u))
+        }
+    }
+}
+
+/** The steps on the ADB help screen (and docs/adb.md says the same). */
+val ADB_STEPS = listOf(
+    "On this TV: Settings › System › About. Press OK on \"Android TV OS build\" 7 times, until it says you're a developer.",
+    "Settings › System › Developer options: turn on Network debugging. (No Network debugging? Turn on Wireless debugging; the computer asks for its code.)",
+    "On a computer on the same Wi-Fi, open a terminal (Mac: Terminal. Windows: Git Bash, see docs/adb.md) and paste this:",
+    "A box appears on this TV: pick \"Always allow from this computer\", then OK.",
+    "When the computer says Done, press Home on your remote.",
+)
+
+/** The one command to paste on the computer, with this TV's address when we know it (it finds the TV by itself otherwise). */
+fun adbCommand(ip: String, replace: Boolean = false): String {
+    val args = listOfNotNull(ip.ifEmpty { null }, if (replace) "--replace" else null)
+    return "curl -fsSL https://raw.githubusercontent.com/Lin8x/FluidTV-Launcher/main/scripts/adb-setup.sh | bash" + if (args.isEmpty()) "" else " -s -- " + args.joinToString(" ")
 }
 
 /** Closes the linking screens, back to wherever linking started (Settings, setup). */

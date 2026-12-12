@@ -99,10 +99,10 @@ opening Google TV's own launcher. FluidTV notices and takes the Home button anot
   Home button and steps in front of the stock launcher. Google TV updates have broken this before.
   If the switch turns itself off, see the next section.
 - **ADB (dependable).** From a computer on the same network, with the TV's Developer options and
-  Network debugging on:
+  Network debugging on ([step by step](adb.md)):
 
   ```bash
-  ./scripts/adb-setup.sh 192.168.1.50 --replace
+  curl -fsSL https://raw.githubusercontent.com/Lin8x/FluidTV-Launcher/main/scripts/adb-setup.sh | bash -s -- --replace
   ```
 
   That makes FluidTV the home activity and turns Google TV's launcher off. By hand, it's:
@@ -125,10 +125,11 @@ asks "Use FluidTV?", you choose OK, and the switch stays off. Phones have **App 
 restricted settings** to lift it; Google TV's App info has no such menu.
 
 FluidTV knows how it was installed, so **Settings › System › Home button › Status** says **Blocked
-by Android** and opens the fix (setup shows it too). It takes one minute from a computer, once:
+by Android** and opens the fix (setup shows it too). It takes one minute from a computer, once
+([step by step for Linux, Mac and Windows](adb.md)):
 
 ```bash
-./scripts/adb-setup.sh 192.168.1.50
+curl -fsSL https://raw.githubusercontent.com/Lin8x/FluidTV-Launcher/main/scripts/adb-setup.sh | bash
 ```
 
 The script allows restricted settings, turns FluidTV's Accessibility service on, and grants usage,
@@ -165,7 +166,7 @@ settings page has **Return to the TV's own home**.
 If you used the ADB way, Google TV's launcher is turned off, so turn it back on from a computer:
 
 ```bash
-./scripts/adb-setup.sh 192.168.1.50 --undo
+curl -fsSL https://raw.githubusercontent.com/Lin8x/FluidTV-Launcher/main/scripts/adb-setup.sh | bash -s -- --undo
 ```
 
 or `adb shell pm enable com.google.android.apps.tv.launcherx`.

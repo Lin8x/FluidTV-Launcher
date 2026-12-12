@@ -42,6 +42,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -82,24 +87,92 @@ fun tileLR(ctl: Ctl, ci: Any?, id: String, index: Int): (Int) -> Boolean = { d -
     }
 }
 
+/**
+ * The one left inset every Home row uses (app rows, favourites, widgets, row titles), in dp. Rows
+ * scroll with the same padding on both sides, so tiles and widgets share one vertical edge.
+ */
+const val HOME_INSET = 64
+
+/**
+ * How a Home row scrolls to the focused tile: not at all while it fits between the insets. When it
+ * would go past the right inset, the row moves by whole tiles ([gap] apart), so the leftmost visible
+ * tile always sits exactly on the left inset, never half cut off; going back, the first tile returns
+ * to exactly the inset. Pure, for the unit test.
+ */
+fun rowScrollDistance(offset: Float, size: Float, container: Float, inset: Float, gap: Float = 0f): Float {
+    if (offset < inset) return offset - inset
+    val pitch = size + gap
+    val room = container - 2 * inset - size // how far right of the inset the tile may sit
+    if (room < 0f || pitch <= 0f) return offset - inset
+    if (offset + size <= container - inset + .5f) {
+        // Inside the insets. At rest tiles sit on the grid (inset + whole tiles); off the grid means a
+        // slide is still under way (Compose asks again every frame), so finish it on the grid.
+        val rem = (offset - inset) % pitch
+        return if (rem < 1f || rem > pitch - 1f) 0f else rem
+    }
+    val k = kotlin.math.floor(room / pitch) // whole tiles that fit to its left
+    return offset - (inset + k * pitch)
+}
+
+@Composable
+private fun rowBring(insetDp: Int, gapDp: Int): androidx.compose.foundation.gestures.BringIntoViewSpec {
+    val px = with(androidx.compose.ui.platform.LocalDensity.current) { insetDp.u.toPx() }
+    val gpx = with(androidx.compose.ui.platform.LocalDensity.current) { gapDp.u.toPx() }
+    val ms = LocalLook.current.dur2Ms
+    return remember(px, gpx, ms) {
+        object : androidx.compose.foundation.gestures.BringIntoViewSpec {
+            @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
+            override val scrollAnimationSpec: androidx.compose.animation.core.AnimationSpec<Float> =
+                if (ms == 0) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(ms, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+            override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) = rowScrollDistance(offset, size, containerSize, px, gpx)
+        }
+    }
+}
+
+/**
+ * A Home row: [HOME_INSET] on both sides, scrolls only to keep the focused tile inside the insets,
+ * and slides back to its first tile when focus leaves it, so rows you aren't in all line up.
+ */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun TileRow(r: Row, pad: PaddingValues, gap: Int, tile: @Composable (Int, String) -> Unit) {
+fun HomeRow(st: androidx.compose.foundation.lazy.LazyListState, top: Int, bottom: Int, gap: Int, modifier: Modifier = Modifier, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+    val ctl = LocalCtl.current
+    var had by remember { mutableStateOf(false) }
+    var focusedIn by remember { mutableStateOf(false) }
+    LaunchedEffect(focusedIn) { if (!focusedIn && had && ctl.mv == null) st.animateScrollToItem(0) }
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides rowBring(HOME_INSET, gap)) {
+        androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
+            // Room after the last tile, so the row can always stop on a whole tile (the leftmost one
+            // on the inset) instead of being held back by the end of the row with a half tile showing.
+            val end = maxOf(HOME_INSET.u, maxWidth - (HOME_INSET * 2).u)
+            // Once scrolled, the tile before the first whole one would peek into the margin as a cut-off
+            // sliver: hide what's left of the inset (minus room for the focused tile's ring).
+            val scrolled by remember { androidx.compose.runtime.derivedStateOf { st.firstVisibleItemIndex > 0 || st.firstVisibleItemScrollOffset > 0 } }
+            val edge = with(androidx.compose.ui.platform.LocalDensity.current) { (HOME_INSET - 20).u.toPx() }
+            LazyRow(
+                Modifier.fillMaxWidth()
+                    .drawWithContent { if (scrolled) clipRect(left = edge, top = -size.height, bottom = size.height * 2) { this@drawWithContent.drawContent() } else drawContent() }
+                    .focusRestorer().onFocusChanged { focusedIn = it.hasFocus; if (it.hasFocus) had = true }
+                    .semantics { testTagsAsResourceId = true }.testTag("homerow"), st,
+                contentPadding = PaddingValues(start = HOME_INSET.u, end = end, top = top.u, bottom = bottom.u),
+                horizontalArrangement = Arrangement.spacedBy(gap.u), verticalAlignment = Alignment.Top, content = content,
+            )
+        }
+    }
+}
+
+@Composable
+fun TileRow(r: Row, top: Int, bottom: Int, gap: Int, tile: @Composable (Int, String) -> Unit) {
     val ctl = LocalCtl.current
     val st = rememberLazyListState()
-    LazyRow(
-        Modifier.fillMaxWidth().focusRestorer(), st, contentPadding = pad,
-        horizontalArrangement = Arrangement.spacedBy(gap.u), verticalAlignment = Alignment.Top,
-    ) {
-        itemsIndexed(r.it, key = { _, id -> id }) { k, id -> tile(k, id) }
-    }
+    HomeRow(st, top, bottom, gap) { itemsIndexed(r.it, key = { _, id -> id }) { k, id -> tile(k, id) } }
     // Keep the moving tile on screen.
     LaunchedEffect(ctl.mv) { val m = ctl.mv; if (m != null && !m.w && m.ci == r.ci) st.animateScrollToItem((m.ix - 1).coerceAtLeast(0)) }
 }
 
 /** The rows and the widget row, in the order the settings ask for. */
 @Composable
-fun HomeRows(hc: List<Row>, top: Int, pad: PaddingValues, gap: Int, wCard: Pair<Int, Int>, tile: @Composable (Row, Int, Int, String) -> Unit) {
+fun HomeRows(hc: List<Row>, top: Int, padTop: Int, padBottom: Int, gap: Int, wCard: Pair<Int, Int>, tile: @Composable (Row, Int, Int, String) -> Unit) {
     val ctl = LocalCtl.current; val look = LocalLook.current
     val wr = ctl.wOrder().filter { ctl.wd(it) == "Home row" && ctl.wOK(it) }
     data class Sec(val key: String, val row: Row?)
@@ -119,15 +192,15 @@ fun HomeRows(hc: List<Row>, top: Int, pad: PaddingValues, gap: Int, wCard: Pair<
         itemsIndexed(secs, key = { _, s -> s.key }) { si, s ->
             Column(Modifier.onFocusChanged { if (it.hasFocus) focusedSec = si }) {
                 if (s.row == null) {
-                    if (look.rowt_) T("Widgets", 19, 700, look.rowt, Modifier.padding(start = 64.u))
-                    LazyRow(Modifier.focusRestorer(), contentPadding = pad, horizontalArrangement = Arrangement.spacedBy(20.u)) {
+                    if (look.rowt_) T("Widgets", 19, 700, look.rowt, Modifier.padding(start = HOME_INSET.u))
+                    HomeRow(rememberLazyListState(), padTop, padBottom, gap) {
                         itemsIndexed(wr, key = { _, k -> k }) { _, k ->
                             WidgetCard(k, wCard.first, wCard.second, moving = ctl.mv?.let { it.w && ctl.wOrder().getOrNull(it.ix) == k } == true)
                         }
                     }
                 } else {
-                    if (look.rowt_) T(s.row.n, 19, 700, look.rowt, Modifier.padding(start = 64.u))
-                    TileRow(s.row, pad, gap) { k, id -> tile(s.row, si, k, id) }
+                    if (look.rowt_) T(s.row.n, 19, 700, look.rowt, Modifier.padding(start = HOME_INSET.u))
+                    TileRow(s.row, padTop, padBottom, gap) { k, id -> tile(s.row, si, k, id) }
                 }
             }
         }
@@ -156,7 +229,7 @@ fun FluidMode() {
         if (heroH > 0) Hero(heroH) else Spacer(Modifier.height(84.u))
         Box(Modifier.fillMaxWidth().padding(top = 26.u, end = 52.u), contentAlignment = Alignment.TopEnd) { TopWidgets() }
         if (hc.isEmpty()) EmptyHome(Modifier.padding(top = (if (heroH > 0) heroH else 120).u))
-        HomeRows(hc, if (heroH > 0) heroH - 34 else 84, PaddingValues(start = 64.u, end = 64.u, top = 22.u, bottom = 18.u), 28, 240 to 140) { r, _, k, id ->
+        HomeRows(hc, if (heroH > 0) heroH - 34 else 84, 22, 18, 28, 240 to 140) { r, _, k, id ->
             Tile(id, r.ci, prog = true, cont = r.smart == "Recently used", onLR = tileLR(ctl, r.ci, id, k), def = r == hc.firstOrNull() && k == 0)
         }
     }
@@ -165,7 +238,7 @@ fun FluidMode() {
 @Composable
 fun EmptyHome(m: Modifier) {
     val ctl = LocalCtl.current
-    Column(m.padding(start = 64.u)) {
+    Column(m.padding(start = HOME_INSET.u)) {
         T(if (ctl.repo.loaded.value) "Nothing on your home screen yet" else "Finding your apps…", 22, 700)
         T("Press Menu on any app in All apps to add it to a row, or open Customize.", 16, 500, LocalLook.current.tmut)
         Spacer(Modifier.height(16.u))
@@ -204,7 +277,7 @@ fun Hero(h: Int) {
         HeroBack()
         Box(Modifier.matchParentSize().graphicsLayer().background(Brush.verticalGradient(.45f to Color.Transparent, 1f to look.tbg.copy(alpha = .85f))))
         val area = ctl.str("wArea", "Right")
-        Column(Modifier.align(Alignment.BottomStart).padding(start = 64.u, bottom = (if (h < 300) 56 else 84).u).width(640.u)) {
+        Column(Modifier.align(Alignment.BottomStart).padding(start = HOME_INSET.u, bottom = (if (h < 300) 56 else 84).u).width(640.u)) {
             if (ctl.peek) {
                 T("Nothing selected", 15, 600, Color.White.copy(alpha = .88f))
                 T(greeting(ctl), if (h < 300) 40 else 56, 800, Color.White, lh = 1.05f, lines = 1)
@@ -244,7 +317,7 @@ fun XMode() {
     val hc = ctl.homeCats()
     val (w0, h0) = tileDim(look); val w = (w0 * 1.1f).toInt(); val h = (h0 * 1.1f).toInt()
     Box(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(start = 52.u, end = 52.u, top = 22.u).height(52.u), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.u)) {
+        Row(Modifier.fillMaxWidth().padding(start = HOME_INSET.u, end = 52.u, top = 22.u).height(52.u), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.u)) {
             if (ctl.wd("profile") == "Top bar") ChipShell("w_profile", onClick = { widgetOpen(ctl, "profile") }) { Avatar(ctl.P0, 30); T(ctl.P0.n, 16, 700) }
             listOf("Home" to "home", "All apps" to "apps", "Settings" to "settings").forEachIndexed { k, (t, g) ->
                 Pill(t, "xp$k", cur = k == 0) { ctl.clearL(); ctl.go(g) }
@@ -255,10 +328,10 @@ fun XMode() {
         Column(Modifier.padding(top = 84.u)) {
             val area = ctl.wOrder().any { ctl.wd(it) == "Top area" && ctl.wOK(it) }
             if (area) {
-                if (look.rowt_) T("At a glance", 19, 700, look.rowt, Modifier.padding(start = 52.u, top = 8.u))
-                AreaWidgets(Modifier.padding(start = 52.u, top = 16.u, bottom = 10.u), xw.second, xw.first)
+                if (look.rowt_) T("At a glance", 19, 700, look.rowt, Modifier.padding(start = HOME_INSET.u, top = 8.u))
+                AreaWidgets(Modifier.padding(start = HOME_INSET.u, top = 16.u, bottom = 10.u), xw.second, xw.first)
             }
-            HomeRows(hc, 0, PaddingValues(start = 52.u, end = 52.u, top = 16.u, bottom = 26.u), 14, xw.second to xw.first) { r, si, k, id ->
+            HomeRows(hc, 0, 16, 26, 14, xw.second to xw.first) { r, si, k, id ->
                 val big = si == hc.indexOfFirst { true }.coerceAtLeast(0) && r == hc.firstOrNull() && k == 0
                 Tile(id, r.ci, w0 = if (big) w * 2 + 14 else w, h0 = h, lb = true, prog = true, cont = r.smart == "Recently used", onLR = tileLR(ctl, r.ci, id, k), def = big)
             }
@@ -303,7 +376,7 @@ fun PMode() {
     if (ctl.pCat > hc.size || (ctl.pCat == hc.size && pw.isEmpty())) ctl.pCat = 0
     Box(Modifier.fillMaxSize()) {
         PBackdrop()
-        Row(Modifier.fillMaxWidth().padding(start = 48.u, end = 52.u, top = 22.u).height(52.u), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = (HOME_INSET - 12).u, end = 52.u, top = 22.u).height(52.u), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(4.u)) {
                 hc.forEachIndexed { k, c -> PTab(c.n, "pt$k", k == ctl.pCat) { ctl.pCat = k } }
                 if (pw.isNotEmpty()) PTab("Widgets", "ptw", ctl.pCat == hc.size) { ctl.pCat = hc.size }
@@ -312,13 +385,13 @@ fun PMode() {
         }
         Box(Modifier.padding(top = 66.u)) {
             if (ctl.pCat == hc.size) {
-                LazyRow(Modifier.focusRestorer(), contentPadding = PaddingValues(start = 60.u, end = 60.u, top = 18.u, bottom = 50.u), horizontalArrangement = Arrangement.spacedBy(18.u)) {
+                HomeRow(rememberLazyListState(), 18, 50, 18) {
                     itemsIndexed(pw, key = { _, k -> k }) { _, k -> WidgetCard(k) }
                 }
             } else hc.getOrNull(ctl.pCat)?.let { r ->
                 val (w0, h0) = tileDim(look); val f = minOf(.82f, 150f / h0)
                 androidx.compose.runtime.key(r.ci) {
-                    TileRow(r, PaddingValues(start = 60.u, end = 60.u, top = 18.u, bottom = 50.u), 18) { k, id ->
+                    TileRow(r, 18, 50, 18) { k, id ->
                         Tile(id, r.ci, key = "p$id", w0 = (w0 * f).toInt(), h0 = (h0 * f).toInt(), onLR = tileLR(ctl, r.ci, id, k), def = k == 0)
                     }
                 }
@@ -333,7 +406,7 @@ fun PMode() {
 private fun BoxScope.PInfo(cats: Int, ci: Any?) {
     val ctl = LocalCtl.current; val look = LocalLook.current
     val it = ctl.item(ctl.cur)
-    Column(Modifier.padding(start = 60.u, top = 286.u).width(660.u)) {
+    Column(Modifier.padding(start = HOME_INSET.u, top = 286.u).width(660.u)) {
         if (ctl.peek) {
             T("Nothing selected", 15, 600); T(greeting(ctl), 56, 800, lh = 1.05f); T(peekDetails(ctl), 18, 500, look.tmut, lines = 2)
         } else if (ctl.pCat == cats && ctl.curWidget == null) {
@@ -346,7 +419,7 @@ private fun BoxScope.PInfo(cats: Int, ci: Any?) {
         }
     }
     AreaWidgets(Modifier.align(Alignment.BottomEnd).padding(end = 52.u, bottom = 52.u))
-    Row(Modifier.padding(start = 60.u, top = 462.u), horizontalArrangement = Arrangement.spacedBy(14.u)) {
+    Row(Modifier.padding(start = HOME_INSET.u, top = 462.u), horizontalArrangement = Arrangement.spacedBy(14.u)) {
         if (it != null && !ctl.peek) {
             Btn(if (it.go != null) "Open ${ctl.nm(it.id)}" else "Open", "pOpen") { ctl.openItem(it) }
             Btn("•••", "pOpt") { ctl.push("imenu", "i" to it.id, "ci" to ci) }
@@ -375,20 +448,20 @@ fun SMode() {
         Triple("phone", "Phone", "phone"), Triple("gear", "Settings", "settings"), Triple("power", "Sleep", "sleep"))
         .let { if (ctl.decoy) it.filter { b -> b.third in setOf("settings", "sleep") } else it }
     Box(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(start = 60.u, end = 52.u, top = 26.u), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = HOME_INSET.u, end = 52.u, top = 26.u), verticalAlignment = Alignment.CenterVertically) {
             if (ctl.wd("profile") != "Off") Row(horizontalArrangement = Arrangement.spacedBy(14.u)) {
                 ctl.visibleProfiles().forEach { p -> SAvatar(p, p.id == ctl.pid) }
             }
             Spacer(Modifier.weight(1f)); TopWidgets(skip = "profile")
         }
-        CurTitle(Modifier.padding(start = 64.u, top = 120.u))
+        CurTitle(Modifier.padding(start = HOME_INSET.u, top = 120.u))
         // Widgets as chips under the title
-        Row(Modifier.padding(start = 60.u, top = 176.u), horizontalArrangement = Arrangement.spacedBy(10.u)) {
+        Row(Modifier.padding(start = HOME_INSET.u, top = 176.u), horizontalArrangement = Arrangement.spacedBy(10.u)) {
             ctl.wOrder().filter { it != "profile" && ctl.wOK(it) && (ctl.wd(it) == "Top area" || ctl.wd(it) == "Home row") }.forEach { TopChip(it) }
         }
         val r = Row("All", "s", all)
         Box(Modifier.padding(top = 220.u)) {
-            TileRow(r, PaddingValues(start = 64.u, end = 64.u, top = 16.u, bottom = 30.u), 18) { k, id ->
+            TileRow(r, 16, 30, 18) { k, id ->
                 Tile(id, "s", key = "s$id", w0 = sw, h0 = sh, onLR = tileLR(ctl, "s", id, k), def = k == 0)
             }
         }

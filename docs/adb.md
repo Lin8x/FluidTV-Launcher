@@ -1,0 +1,119 @@
+# Setting FluidTV up from a computer (ADB)
+
+Some things a TV only allows from a computer: lifting Android's "Restricted setting" block (so the
+Accessibility switch stays on and FluidTV can use the Home button), and permissions some boxes
+hide. It takes a few minutes, once. FluidTV shows the same steps, with your TV's address filled in,
+in **Settings › Devices and linking › This TV › ADB from your PC**.
+
+<p align="center">
+  <img src="images/screen-adb-help.png" width="70%" alt="FluidTV's ADB screen: five numbered steps, the one command to paste with this TV's address filled in, a QR code to copy it, and the TV's address.">
+</p>
+
+**What is Network debugging?** A switch in the TV's Developer options that lets a computer on your
+home Wi-Fi change the TV's settings. Nothing outside your network can use it, and the TV asks
+before any new computer gets in. Turn it off again when you're done.
+
+## On the TV (every computer)
+
+1. **Settings › System › About.** Scroll to **Android TV OS build** and press OK on it 7 times,
+   until the TV says you're a developer.
+2. Go back to **Settings › System › Developer options** and turn on **Network debugging**.
+   - No Network debugging? Turn on **Wireless debugging** instead. The script will ask you for the
+     code it shows.
+3. Write down the TV's IP address, in case the script asks: **Settings › Network & Internet ›**
+   your Wi-Fi network. It looks like `192.168.1.50`.
+
+## Linux
+
+4. Open a terminal and paste this:
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/Lin8x/FluidTV-Launcher/main/scripts/adb-setup.sh | bash
+   ```
+
+   If it says adb isn't installed, it prints the command to install it (on Ubuntu or Debian:
+   `sudo apt install adb`). Run that, then paste the line above again.
+5. The script finds the TV by itself (or asks for the IP address from step 3).
+6. A box appears on the TV: pick **Always allow from this computer**, then **OK**.
+7. When the terminal says **Done. Press Home on your remote.**, press Home.
+
+## Mac
+
+4. Install adb once: open **Terminal** and paste this. It needs [Homebrew](https://brew.sh).
+
+   ```bash
+   brew install android-platform-tools
+   ```
+
+5. Then paste this:
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/Lin8x/FluidTV-Launcher/main/scripts/adb-setup.sh | bash
+   ```
+
+6. A box appears on the TV: pick **Always allow from this computer**, then **OK**.
+7. When Terminal says **Done. Press Home on your remote.**, press Home.
+
+## Windows
+
+4. Install adb once: open **PowerShell** and paste this.
+
+   ```powershell
+   winget install Google.PlatformTools
+   ```
+
+5. Install [Git for Windows](https://git-scm.com/download/win) if you don't have it. It adds
+   **Git Bash**.
+6. Open **Git Bash** and paste this:
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/Lin8x/FluidTV-Launcher/main/scripts/adb-setup.sh | bash
+   ```
+
+7. A box appears on the TV: pick **Always allow from this computer**, then **OK**.
+8. When Git Bash says **Done. Press Home on your remote.**, press Home.
+
+No Git Bash? In PowerShell, run these one at a time, with your TV's IP address in the first line:
+
+```powershell
+adb connect 192.168.1.50:5555
+```
+
+```powershell
+adb shell appops set io.github.lin8x.fluidtv ACCESS_RESTRICTED_SETTINGS allow
+```
+
+```powershell
+adb shell settings put secure enabled_accessibility_services io.github.lin8x.fluidtv/io.github.lin8x.fluidtv.service.HomeService
+```
+
+```powershell
+adb shell settings put secure accessibility_enabled 1
+```
+
+## Options
+
+Add these at the end of the `| bash` line as `| bash -s -- <options>`:
+
+| Option | What it does |
+| --- | --- |
+| `192.168.1.50` | Use this TV address instead of looking for it |
+| `--replace` | Also make Home always open FluidTV (turns Google TV's own home screen off) |
+| `--undo` | Give Home back to Google TV |
+| `--install FluidTV.apk` | Install or update FluidTV from a file first |
+
+If FluidTV isn't on the TV yet, the script offers to download the newest release for your TV,
+checks it against the release's checksums and installs it.
+
+## If something goes wrong
+
+The script ends with one line saying what to do next. The usual ones:
+
+- **"The TV refused the connection"**: Network debugging is off. Do step 2 again.
+- **"Can't reach …"**: the address is wrong, or the computer is on another Wi-Fi network (a guest
+  network, for example).
+- **"The TV didn't allow it in time"**: run it again, and press OK on the TV when the box shows. No
+  box? Turn Network debugging off and on again.
+- **"Almost: … didn't stick"**: restart the TV (hold Power, then Restart) and run it again.
+
+From a clone of this repository it's the same script: `./scripts/adb-setup.sh`.

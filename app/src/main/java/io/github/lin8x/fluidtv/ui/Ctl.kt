@@ -101,10 +101,10 @@ class Ctl(val ctx: Context, val repo: AppRepo, private val store: Store) {
     private var undo: Pair<() -> Unit, Long>? = null
     var mv by mutableStateOf<Move?>(null)
     var peek by mutableStateOf(false)
-    /** Whether the background and "Match the app" accent follow the focused tile right now (see FocusTint). */
+    /** Whether the background follows the focused tile right now (opt-in, see FocusTint). */
     val tint = io.github.lin8x.fluidtv.data.FocusTint()
     var tintOn by mutableStateOf(false)
-    fun tintTile(focused: Boolean) { tint.tile(focused, SystemClock.uptimeMillis()); tintOn = tint.follows }
+    fun tintTile(focused: Boolean) { tint.enabled = S["tintBg"].i(0) == 1; tint.tile(focused, SystemClock.uptimeMillis()); tintOn = tint.follows }
     var cur by mutableStateOf<String?>(null)          // focused item (drives the hero and ambient colour)
     var curWidget by mutableStateOf<String?>(null)    // focused widget, if any
     var focusBounds: Rect? = null                     // where the focused tile is, for opening animations
@@ -155,6 +155,12 @@ class Ctl(val ctx: Context, val repo: AppRepo, private val store: Store) {
         if (d["m"]?.obj()?.get("anim") == null) {
             profiles.indices.forEach { i -> if (profiles[i].s["anim"].s() == "Fluid") profiles[i] = profiles[i].copy(s = profiles[i].s.with("anim", js("Auto"))) }
             d = d.with(listOf("m", "anim"), js(1))
+        }
+        // 0.2.5: focus no longer changes colours. "Match app" accent becomes the default accent, once;
+        // the background tint is now the opt-in "tintBg" (off).
+        if (d["m"]?.obj()?.get("tint") == null) {
+            profiles.indices.forEach { i -> if (profiles[i].s["acc"].i(0) == io.github.lin8x.fluidtv.data.ACC_MATCH) profiles[i] = profiles[i].copy(s = profiles[i].s.with("acc", js(0))) }
+            d = d.with(listOf("m", "tint"), js(1))
         }
         ready = true
         launcher = { openItem(it) }

@@ -62,3 +62,12 @@ purpose.
   Off exists for backups that never leave your own disks. See [encryption.md](encryption.md).
 - **One app module.** Low-RAM boxes benefit from a small APK and a single process; the release APK
   is about 4 MB per ABI.
+- **Focus never changes colours** (0.2.5, after feedback on the onn). The mockup's "Match app"
+  accent and the background that took the focused app's colours made every press look different.
+  Focus is now always the same: a 1.06 grow, your accent ring and a soft shadow. "Match app" is
+  gone (profiles that used it get the first accent, once), and the background tint is the opt-in
+  **Appearance › Look › Tint the background with the focused app**, off by default.
+- **One left edge for every Home row.** Rows, widgets, row titles and the top area share one inset
+  (`HOME_INSET`). A row scrolls only when the focused tile would pass the right inset, and then by
+  whole tiles, so the leftmost tile always sits on the inset; a row you leave slides back to its
+  first tile.

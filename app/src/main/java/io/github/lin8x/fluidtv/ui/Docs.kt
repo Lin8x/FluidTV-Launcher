@@ -110,11 +110,9 @@ fun DefLaunch() {
 @Composable
 fun AdbHome() {
     val ctl = LocalCtl.current; val look = LocalLook.current
-    val p = ctl.ctx.packageName
-    CardBox("Home button, the ADB way", "On a computer on the same network, install Android platform-tools, turn on Developer options › Network debugging on the TV, then run:", 900) {
-        T("adb connect <TV address>\nadb shell cmd package set-home-activity $p/io.github.lin8x.fluidtv.MainActivity\nadb shell pm disable-user --user 0 com.google.android.apps.tv.launcherx\nadb shell pm disable-user --user 0 com.google.android.tvrecommendations",
-            15, 600, look.tfg, Modifier.padding(horizontal = 16.u).clip(RoundedCornerShape(12.u)).background(look.card).padding(14.u), lines = 6)
-        T("To undo it later: adb shell pm enable com.google.android.apps.tv.launcherx", 14, 500, look.tmut, Modifier.padding(16.u))
+    CardBox("Home button, the ADB way", "Home always opens FluidTV: from a computer on the same Wi-Fi, once.", 1180) {
+        AdbSteps(replace = true)
+        T("To undo it later, run the same command with --undo instead of --replace.", 14, 500, look.tmut, Modifier.padding(16.u))
         Btn("Done", "ah0", def = true) { ctl.pop() }
     }
 }

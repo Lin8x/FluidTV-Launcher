@@ -80,20 +80,44 @@ class BackupRulesTest {
 }
 
 class FocusTintTest {
-    @Test fun followsOnlyMovesTheUserMakes() {
+    private fun on() = io.github.lin8x.fluidtv.data.FocusTint().apply { enabled = true }
+
+    @Test fun offByDefaultSoFocusNeverTints() {
         val f = io.github.lin8x.fluidtv.data.FocusTint()
+        f.key(1000); f.tile(true, 1010); assertFalse("the background must not follow focus unless turned on", f.follows)
+        assertEquals(0, io.github.lin8x.fluidtv.data.defS()["tintBg"].let { (it as kotlinx.serialization.json.JsonPrimitive).content.toInt() })
+    }
+
+    @Test fun focusingDifferentTilesLeavesTheThemeColoursAlone() {
+        // The theme is built without the focused app's colour, so every tile gives the same accent,
+        // ring and background, also for a profile that used "Match app" before 0.2.5 (acc 6).
+        for (acc in listOf(0, 3, io.github.lin8x.fluidtv.data.ACC_MATCH)) {
+            val s = io.github.lin8x.fluidtv.data.defS().let { kotlinx.serialization.json.JsonObject(it + ("acc" to kotlinx.serialization.json.JsonPrimitive(acc))) }
+            val looks = listOf(null, androidx.compose.ui.graphics.Color.Red, androidx.compose.ui.graphics.Color.Green, androidx.compose.ui.graphics.Color.Blue)
+                .map { io.github.lin8x.fluidtv.ui.buildLook(s, it, lowRam = false) }
+            looks.forEach { l ->
+                assertEquals(looks[0].acc, l.acc); assertEquals(looks[0].ring, l.ring)
+                assertEquals(looks[0].tbg, l.tbg); assertEquals(looks[0].sel, l.sel)
+            }
+        }
+        assertEquals("no \"Match app\" accent any more", io.github.lin8x.fluidtv.data.ACCENTS.size, io.github.lin8x.fluidtv.data.ACCENT_NAMES.size)
+    }
+
+    @Test fun followsOnlyMovesTheUserMakes() {
+        val f = on()
         f.tile(true, 1000); assertFalse("focus restored by itself must not tint", f.follows)
         f.key(2000); f.tile(true, 2050); assertTrue(f.follows)
     }
 
     @Test fun leavingTilesComingBackOrAMenuReturnsToTheWallpaper() {
-        val f = io.github.lin8x.fluidtv.data.FocusTint()
+        val f = on()
         f.key(10); f.tile(true, 20); assertTrue(f.follows)
         f.tile(false, 30); assertFalse("focus left the tiles", f.follows)
         f.key(40); f.tile(true, 50); f.layerOpened(); assertFalse("a menu opened", f.follows)
         f.key(60); f.tile(true, 70); f.resumed(); assertFalse("back from an app", f.follows)
         f.tile(true, 80); assertFalse("focus restored after resume", f.follows)
         f.key(5000); f.tile(true, 5100); assertTrue("the next move follows again", f.follows)
+        f.enabled = false; assertFalse("turning the setting off stops it at once", f.follows)
     }
 }
 
@@ -129,5 +153,39 @@ class LinkTest {
         assertEquals(listOf("https://192.168.1.20:8686", "https://fluidtv.example.com:8686"), i.addresses)
         assertEquals("381466", i.code); assertEquals("35f7ab", i.fp); assertEquals("abc", i.secret); assertEquals("Den server", i.name)
         assertNull(L.parse("https://example.com/pair?c=1"))
+    }
+}
+
+class RowAlignmentTest {
+    // 1920 wide, inset 96, tiles 270 wide with a 42 gap (the Fluid defaults at 1.5 px per unit).
+    private fun d(offset: Float, size: Float = 270f) = io.github.lin8x.fluidtv.ui.rowScrollDistance(offset, size, container = 1920f, inset = 96f, gap = 42f)
+
+    @Test fun aTileThatFitsDoesntScrollTheRow() {
+        assertEquals(0f, d(96f)) // the first tile, at the inset
+        assertEquals(0f, d(96f + 4 * 312f)) // the fifth: ends at 1614, inside 1824
+    }
+
+    @Test fun scrollingRightMovesByWholeTilesSoTheLeftTileSitsOnTheInset() {
+        val offset = 96f + 5 * 312f // the sixth tile would end at 1926, past the right inset
+        val dist = d(offset)
+        assertTrue(dist > 0f)
+        assertEquals("a whole number of tiles", 0f, dist % 312f)
+        assertTrue("now inside the right inset", offset - dist + 270f <= 1920f - 96f)
+    }
+
+    @Test fun aSlideUnderWayFinishesOnTheGrid() {
+        // Compose asks again on every frame of the slide; the answer must keep the same target.
+        val target = 96f + 4 * 312f
+        listOf(1854f, 1788.5f, 1672.5f, 1565.8f, 1487.2f, 1400f).forEach { o -> assertEquals("at $o", target, o - d(o), .01f) }
+        assertEquals(0f, d(target))
+    }
+
+    @Test fun goingBackLandsTheFirstTileExactlyOnTheInset() {
+        assertEquals(-396f, d(-300f)) // scrolled off to the left: comes back to x = 96
+        assertEquals(-28f, d(68f)) // partly under the inset: never left cut off
+    }
+
+    @Test fun aTileWiderThanTheRowStartsAtTheInset() {
+        assertEquals(304f, d(400f, 1800f))
     }
 }

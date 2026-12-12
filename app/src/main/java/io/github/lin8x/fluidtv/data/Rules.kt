@@ -74,11 +74,16 @@ object BackupRules {
 }
 
 /**
- * When the background and the "Match the app" accent follow the focused tile. They follow it only
- * while you move between tiles; coming back from an app, opening a menu, or focus leaving the tiles
- * (top bar, widgets) returns them to your wallpaper and theme.
+ * When the background follows the focused tile. Only with the opt-in "Tint the background with the
+ * focused app" ([enabled]); even then only while you move between tiles: coming back from an app,
+ * opening a menu, or focus leaving the tiles (top bar, widgets) returns your wallpaper.
+ * Focus never changes the accent, the theme or a tile's own colours.
  */
 class FocusTint {
+    /** The profile's "tintBg" setting. Off by default. */
+    var enabled = false
+        set(v) { field = v; if (!v) follows = false }
+
     var follows = false; private set
     private var lastKeyAt = Long.MIN_VALUE / 2
 
@@ -87,7 +92,7 @@ class FocusTint {
 
     /** A tile gained (true) or lost (false) focus at [t]. Only a move the user just made counts. */
     fun tile(focused: Boolean, t: Long) {
-        follows = if (focused) t - lastKeyAt <= USER_MS else false
+        follows = enabled && focused && t - lastKeyAt <= USER_MS
     }
 
     /** Back from another app: focus comes back by itself, so show the wallpaper until the next move. */

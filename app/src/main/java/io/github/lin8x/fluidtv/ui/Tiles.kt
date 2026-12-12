@@ -20,6 +20,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CutCornerShape
@@ -166,7 +169,7 @@ fun Tile(
     val spec = if (dur == 0) snap() else if (look.anim == "Fluid") spring(dampingRatio = .7f, stiffness = 900f) else tween<Float>(dur)
     // Smooth: shadows only under the focused tile, drawn small (Mali GPUs on 2 GB boxes pay a lot for many soft shadows).
     val lightShadows = look.smooth
-    val targetScale = if (!f) 1f else when (look.fx) { "Lift" -> 1.14f; "Glow" -> 1.08f; "Shine" -> 1.12f; "Tilt" -> 1.08f; "Pop" -> 1.22f; "Spotlight" -> 1.1f; else -> 1f }
+    val targetScale = if (!f) 1f else when (look.fx) { "Lift" -> 1.06f; "Glow" -> 1.08f; "Shine" -> 1.12f; "Tilt" -> 1.08f; "Pop" -> 1.22f; "Spotlight" -> 1.1f; else -> 1f }
     val scale by animateFloatAsState(if (moving) 1.1f else targetScale, spec, label = "s")
     val lift by animateFloatAsState(if (f && look.fx == "Underline") -6f else if (moving) -12f else 0f, spec, label = "l")
     val breathe = if (f && look.fx == "Breathe" && dur > 0) rememberInfiniteTransition(label = "b").animateFloat(1f, 1.07f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "bb").value else 1f
@@ -178,16 +181,18 @@ fun Tile(
     val progress = if (prog && (look.bars == "Everywhere" || (look.bars == "Continue row only" && cont))) tileProgress(it) else null
 
     Column(Modifier.zIndex(if (f || moving) 3f else 0f), horizontalAlignment = Alignment.CenterHorizontally) {
+        // Focus first, then the scale: the row scrolls by the tile's real bounds, not its grown ones,
+        // so the first whole tile lands exactly on the row inset.
         var m = Modifier
-            .graphicsLayer {
-                scaleX = scale * breathe; scaleY = scale * breathe; translationY = lift * density * .75f
-                if (f && look.fx == "Tilt") { rotationX = 4f; rotationY = -5f; cameraDistance = 12f * density }
-            }
             .then(
                 if (isStatic) Modifier
                 else Modifier.tv(key, onClick ?: { ctl.openItem(it) }, onMenu ?: { ctl.push("imenu", "i" to id, "ci" to ci); Unit }, onLR, def,
                     { fo -> focused = fo; if (fo) { ctl.cur = id; ctl.curWidget = null }; ctl.tintTile(fo); onFocus?.invoke(fo) }, trackBounds = true)
             )
+            .graphicsLayer {
+                scaleX = scale * breathe; scaleY = scale * breathe; translationY = lift * density * .75f
+                if (f && look.fx == "Tilt") { rotationX = 4f; rotationY = -5f; cameraDistance = 12f * density }
+            }
         // Spotlight dims everything around the focused tile.
         if (f && look.fx == "Spotlight") m = m.drawBehind { drawRect(Color(0x66000000), Offset(-4000f, -4000f), Size(8000f, 8000f)) }
         // Shadows
@@ -202,7 +207,7 @@ fun Tile(
         }
         if (f && look.fx in setOf("Glow")) m = m.shadow(30.dp, shape, ambientColor = look.ring, spotColor = look.ring)
         val strokeC = when (look.stroke) { "Thin" -> Color(0x88FFFFFF); "Thick" -> Color(0xBBFFFFFF); "Accent" -> look.acc; "Double" -> Color(0x99FFFFFF); else -> null }
-        Box(m.size(w.u, h.u).clip(shape).drawWithContent {
+        Box(m.testTag("tile").size(w.u, h.u).clip(shape).drawWithContent {
             drawContent()
             val o = shape.createOutline(size, layoutDirection, this)
             if (strokeC != null) drawOutline(o, strokeC, style = Stroke(when (look.stroke) { "Thick", "Accent" -> 4f; "Double" -> 2f; else -> 2f } * density))
@@ -241,7 +246,9 @@ fun Tile(
                 .drawWithContent { drawContent(); drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0f), Color.Black), size.height * .65f, size.height), blendMode = BlendMode.DstOut) }
                 .clip(shape)) { TileArt(it, tl, w, h) }
         }
-        if (!isStatic) Box(Modifier.offset(y = after + 10.u).requiredWidth((w + 28).u).height(22.u)) {
+        // The name may be a bit wider than the tile, but takes no layout width: the tile's own edge is
+        // what lines up with the row inset (and the widgets row).
+        if (!isStatic) Box(Modifier.offset(y = after + 10.u).width(w.u).wrapContentWidth(Alignment.CenterHorizontally, unbounded = true).requiredWidth((w + 28).u).height(22.u)) {
             if (showName) T(ctl.nm(id), 15, 600, look.tfg.copy(alpha = if (look.names == "Always" && !f) .8f else 1f), Modifier.fillMaxWidth(), align = TextAlign.Center)
         }
     }

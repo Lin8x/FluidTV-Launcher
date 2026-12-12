@@ -12,7 +12,7 @@ val ACCENTS = listOf(
     Accent("Rose", 0xFFFF6B9D, 0xFFC22D62), Accent("Gold", 0xFFFFD166, 0xFFA87A00),
 )
 const val ACC_MATCH = 6
-val ACCENT_NAMES = ACCENTS.map { it.name } + "Match app"
+val ACCENT_NAMES = ACCENTS.map { it.name }
 
 /** Tile sizes in mockup pixels (1280x720 canvas). */
 val DIM = mapOf(
@@ -118,7 +118,7 @@ fun bgDefault(type: String = "Ambient", fx: String = "None", anim: String = "Dri
 
 /** Per-profile settings, the mockup's defS(). Lists of apps hold app ids (see Apps.kt). */
 fun defS(): JsonObject = jo(
-    "mode" to "Fluid", "theme" to "Dark", "acc" to 0, "hero" to "Large", "shape" to "Wide", "size" to "M",
+    "mode" to "Fluid", "theme" to "Dark", "acc" to 0, "tintBg" to 0, "hero" to "Large", "shape" to "Wide", "size" to "M",
     "radius" to 18, "corner" to "Rounded", "names" to "Focused", "icon" to "Original", "rowt" to 1,
     "bars" to "Continue row only",
     "ss" to jo("src" to "Photos slideshow", "b" to bgDefault("Gradient", "Starfield", "Twinkle", 1).with("grad", js("Ocean")),
