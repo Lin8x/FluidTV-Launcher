@@ -5,7 +5,7 @@
   "status": "approved",
   "approved": "2026-12-06",
   "version": "0.2.3 + v7.4",
-  "commit": "196f034",
+  "commit": "12b521e",
   "sources": [
     "app/src/main/java/io/github/lin8x/fluidtv/ui/Home.kt",
     "app/src/main/java/io/github/lin8x/fluidtv/ui/Tiles.kt",
@@ -29,7 +29,8 @@
     "Where the app differs on purpose, see docs/decisions.md.",
     "No published artifact link: this mockup predates the artifact workflow. New screens get their own folder here with the artifact link.",
     "Docker command on the server how-to uses --network host (the mockup's -p example would offer Docker's internal address for pairing); docs/self-hosting.md explains the bridge-network variant.",
-    "2026-12-12: fixes from Dan's feedback, no new screens (fixes need no mockup): focus no longer changes colours (\"Match app\" accent removed, background tint opt-in), one left inset for every Home row, ADB help with numbered steps and one command. See docs/decisions.md. Commit moved to 196f034."
+    "2026-12-12: fixes from Dan's feedback, no new screens (fixes need no mockup): focus no longer changes colours (\"Match app\" accent removed, background tint opt-in), one left inset for every Home row, ADB help with numbered steps and one command. See docs/decisions.md. Commit moved to 196f034.",
+    "2026-12-12: setup step 3 shows the ADB guide (mockup updated in the artifact), Gaming PC address row. Commit moved to 12b521e."
   ],
   "versions": [
     {
