@@ -144,6 +144,12 @@ class LinkTest {
         assertEquals("482405", L.matchCode("fp1", "s1"))
         assertEquals("850428", L.matchCode("35f71033", "abc"))
     }
+    @Test fun adbCommandsNameThisTv() {
+        // With an emulator also connected, a bare "adb shell" fails with "more than one device/emulator".
+        assertEquals("adb -s 192.168.1.41:5555", io.github.lin8x.fluidtv.feature.Perms.adbCmd("192.168.1.41"))
+        assertEquals("adb", io.github.lin8x.fluidtv.feature.Perms.adbCmd(""))
+        assertTrue(io.github.lin8x.fluidtv.ui.adbCommand("192.168.1.41").endsWith("| bash -s -- 192.168.1.41"))
+    }
     @Test fun signsTheSameMessageAsTheServerChecks() {
         // server/proof.go: "fluidtv-auth-v1\n" + id + "\n" + nonce + "\n" + certFP
         assertEquals("fluidtv-auth-v1\ntv1\n123.abc.def\n35f7", L.proofMessage("tv1", "123.abc.def", "35f7").decodeToString())

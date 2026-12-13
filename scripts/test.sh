@@ -38,6 +38,7 @@ scripts_() {
   ./scripts/version.sh >/dev/null
   if ./scripts/version.sh 1.2 >/dev/null 2>&1; then die "version.sh accepted a bad version"; fi
   [[ "$(./scripts/release-assets.sh | wc -l)" -ge 9 ]] || die "release-assets.sh lists too few files"
+  ./scripts/test-adb-setup.sh >/dev/null || die "adb-setup.sh picks the wrong device (./scripts/test-adb-setup.sh)"
   ./scripts/status.sh --no-fetch --json --offline | python3 -c "import json,sys; d=json.load(sys.stdin); assert d['local']['version']" || die "status.sh --json is not valid JSON"
   ok "script tests passed"
 }

@@ -106,8 +106,8 @@ fun AdbHelp(l: Layer) {
     val ctl = LocalCtl.current; val look = LocalLook.current
     val k = l.d["k"] as String
     val label = PERMS.firstOrNull { it.first == k }?.second ?: k
-    CardBox("$label from a computer", "This TV doesn't show Android's screen for it. The easy way: Set up with a computer, below, does it with one command. Or, if you already use adb, this line alone. FluidTV notices as soon as it's allowed.", 820) {
-        T(Perms.adb(ctl.ctx, k), 17, 600, look.tfg, Modifier.padding(horizontal = 16.u).clip(RoundedCornerShape(12.u)).background(look.card).padding(14.u), lines = 4)
+    CardBox("$label from a computer", "This TV doesn't show Android's screen for it. The easy way: Set up with a computer, below, does it all with one command. Or, if you already use adb, this line alone (-s names this TV, in case an emulator is connected too). FluidTV notices as soon as it's allowed.", 820) {
+        T(Perms.adb(ctl.ctx, k, tvIp()), 17, 600, look.tfg, Modifier.padding(horizontal = 16.u).clip(RoundedCornerShape(12.u)).background(look.card).padding(14.u), lines = 4)
         Spacer(Modifier.height(14.u))
         androidx.compose.foundation.layout.Row(Modifier.padding(horizontal = 16.u), horizontalArrangement = Arrangement.spacedBy(10.u)) {
             Btn("Set up with a computer", "ad2", def = true) { ctl.pop(); ctl.push("adbtv") }

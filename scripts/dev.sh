@@ -10,16 +10,16 @@ what="${1:-android}"
 case "$what" in
   -h|--help) usage; exit 0 ;;
   android)
-    adb="$(adb_bin)"; [[ -x "$adb" ]] || die "adb not found; run ./scripts/setup.sh"
-    [[ "$("$adb" devices | awk 'NR>1 && $2=="device"' | wc -l)" -ge 1 ]] || die "No device. Connect one: adb connect <TV address>:5555"
+    adb="$(adb_bin)"; serial="$(adb_device "${2:-}")" || exit 1
+    a() { "$adb" -s "$serial" "$@"; }
     run ./gradlew --console=plain -q assembleDebug
-    abi="$("$adb" shell getprop ro.product.cpu.abi | tr -d '\r')"
+    abi="$(a shell getprop ro.product.cpu.abi | tr -d '\r')"
     apk="app/build/outputs/apk/debug/app-$abi-debug.apk"; [[ -f "$apk" ]] || apk=app/build/outputs/apk/debug/app-universal-debug.apk
-    run "$adb" install -r "$apk"
-    run "$adb" shell am start -n "$APP_ID.debug/$APP_ID.MainActivity"
-    sleep 2; pid="$("$adb" shell pidof "$APP_ID.debug" | tr -d '\r')"
+    run a install -r "$apk"
+    run a shell am start -n "$APP_ID.debug/$APP_ID.MainActivity"
+    sleep 2; pid="$(a shell pidof "$APP_ID.debug" | tr -d '\r')"
     step "Log (pid $pid). Ctrl+C to stop."
-    exec "$adb" logcat --pid="$pid" ;;
+    exec "$adb" -s "$serial" logcat --pid="$pid" ;;
   server)
     have docker || die "Needs Docker"
     mkdir -p server/data

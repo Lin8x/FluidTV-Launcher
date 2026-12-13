@@ -1,20 +1,31 @@
 #!/usr/bin/env bash
-# Sets FluidTV up on your TV from your computer, over Wi-Fi, in one go. No arguments needed:
+# Sets FluidTV up on your TV from your computer in one go: picks the device, installs FluidTV if it
+# isn't there, and grants every permission and setting it can use, checking each one.
 #
-#   ./scripts/adb-setup.sh                      finds the TV on your network by itself
-#   ./scripts/adb-setup.sh 192.168.1.50         or tell it the TV's address
-#   ./scripts/adb-setup.sh --replace            also make Home always open FluidTV (turns Google TV's
-#                                               own home screen off; undo with --undo)
-#   ./scripts/adb-setup.sh --undo               give Home back to Google TV
-#   ./scripts/adb-setup.sh --install FILE.apk   install or update FluidTV from a file first
+#   ./scripts/adb-setup.sh                   lists connected devices to pick from (or finds the TV)
+#   ./scripts/adb-setup.sh 192.168.1.50      a TV by its address (same as --ip)
+#   ./scripts/adb-setup.sh --ip 192.168.1.50 connect to this TV and set it up
+#   ./scripts/adb-setup.sh --serial SERIAL   an already-connected device (as `adb devices` names it)
+#   ./scripts/adb-setup.sh --all             every connected device, one after the other
+#   ./scripts/adb-setup.sh --replace         also make Home always open FluidTV (turns Google TV's
+#                                            own home screen off; undo with --undo)
+#   ./scripts/adb-setup.sh --undo            give Home back to Google TV
+#   ./scripts/adb-setup.sh --install F.apk   install or update FluidTV from a file first
+#   ./scripts/adb-setup.sh --yes             don't ask (install the newest release if FluidTV is missing)
+#
+# With several devices connected (an emulator next to the TV) it lists them, numbered with their
+# model and address: type a number, "a" for all, or "n" to connect another by IP. Every adb call
+# names its device (-s), so "more than one device/emulator" can't happen. FLUIDTV_ADB_SERIAL works
+# like --serial.
 #
 # Works on its own too (it doesn't need the rest of this repository):
 #   curl -fsSL https://raw.githubusercontent.com/Lin8x/FluidTV-Launcher/main/scripts/adb-setup.sh | bash
 #
-# What it does: connects, waits while you press "Allow" on the TV, then lifts Android's
-# "Restricted setting" block and turns on what FluidTV needs (Accessibility for the Home button,
-# usage access for the Continue row, notification access, all files access for Files), and checks
-# each one worked. Steps for people: docs/adb.md.
+# What it grants comes from the installed app's own permission list (its manifest), so it stays in
+# step with FluidTV: Android's "Restricted setting" block, Accessibility (the Home button),
+# notification access, usage access, display over other apps, install unknown apps, all files
+# access, every runtime permission (media, nearby devices, notifications…), no battery
+# optimisation, and FluidTV as the home app where Android allows it. Steps for people: docs/adb.md.
 set -o pipefail
 
 APP_ID="io.github.lin8x.fluidtv"
@@ -24,19 +35,36 @@ REPO="Lin8x/FluidTV-Launcher"
 if [[ -t 1 ]]; then B=$'\e[1m'; G=$'\e[32m'; Y=$'\e[33m'; R=$'\e[31m'; N=$'\e[0m'; else B=""; G=""; Y=""; R=""; N=""; fi
 say()  { printf '%s\n' "$*"; }
 ok()   { printf '%s✓%s %s\n' "$G" "$N" "$*"; }
+bad()  { printf '%s✗%s %s\n' "$R" "$N" "$*"; }
+skip() { printf '%s–%s %s\n' "$Y" "$N" "$*"; }
 note() { printf '%s•%s %s\n' "$Y" "$N" "$*"; }
 # stop: one plain line about what to do next, then exit.
 stop() { printf '\n%s✗ %s%s\n' "$R" "$*" "$N" >&2; exit 1; }
-ask()  { local a; read -r -p "$1" a </dev/tty || true; printf '%s' "$a"; }
+# Answers come from the keyboard even when the script is piped into bash. FLUIDTV_ADB_ANSWER (tests)
+# gives the answers instead, one per line (kept in a file: ask runs in subshells).
+ans_file=""
+if [[ -n "${FLUIDTV_ADB_ANSWER:-}" ]]; then ans_file="$(mktemp)"; printf '%s\n' "$FLUIDTV_ADB_ANSWER" > "$ans_file"; trap 'rm -f "$ans_file"' EXIT; fi
+ask() {
+  local a
+  if [[ -n "$ans_file" ]]; then a="$(head -n1 "$ans_file")"; sed -i.bak 1d "$ans_file" && rm -f "$ans_file.bak"; printf '%s%s\n' "$1" "$a" >&2
+  elif (( yes )); then a=""
+  else read -r -p "$1" a </dev/tty || true; fi
+  printf '%s' "$a"
+}
 
-addr=""; replace=0; undo=0; apk=""
+addr=""; serial="${FLUIDTV_ADB_SERIAL:-}"; all=0; replace=0; undo=0; apk=""; yes=0; pick_only=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    -h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --ip) addr="${2:?--ip needs the TV address}"; shift 2 ;;
+    --serial|-s) serial="${2:?--serial needs a device name from adb devices}"; shift 2 ;;
+    --all) all=1; shift ;;
     --replace) replace=1; shift ;;
     --undo) undo=1; shift ;;
     --install) apk="${2:?--install needs an APK file}"; shift 2 ;;
-    -) addr="-"; shift ;;
+    --yes|-y) yes=1; shift ;;
+    --pick-only) pick_only=1; shift ;; # prints the devices it would set up, then stops (for tests)
+    -) shift ;;                        # older spelling of "use what's connected"
     -*) stop "Unknown option $1. Run it with --help to see the options." ;;
     *) addr="$1"; shift ;;
   esac
@@ -64,12 +92,11 @@ install_hint() {
     *) echo "install Android platform-tools from https://developer.android.com/tools/releases/platform-tools" ;;
   esac
 }
-ADB="$(find_adb)"
+ADB="${FLUIDTV_ADB_BIN:-$(find_adb)}"
 [[ -n "$ADB" ]] || stop "adb isn't installed. Install it with this command, then run this again:
     $(install_hint)"
 
-# ---------------------------------------------------------------- finding the TV
-# Your computer's own address, and from it the network to look on (like 192.168.1).
+# ---------------------------------------------------------------- finding the TV on the network
 my_ip() {
   local ip=""
   if command -v ip >/dev/null; then ip="$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -n1)"; fi
@@ -80,11 +107,9 @@ my_ip() {
 # Anything on the network answering on port 5555 (Network debugging), plus what adb's own mDNS sees.
 scan() {
   local net="$1" found=() i
-  # TVs with Wireless debugging (Android 11+) that this computer has paired with before.
   if "$ADB" mdns check >/dev/null 2>&1; then
     while read -r _ kind hp; do [[ "$kind" == _adb-tls-connect* && -n "$hp" ]] && found+=("$hp"); done < <("$ADB" mdns services 2>/dev/null || true)
   fi
-  # Ask every address at once; whoever hasn't answered within a second isn't a TV with debugging on.
   local tmp pids=(); tmp="$(mktemp -d)"
   for i in $(seq 1 254); do
     ( (exec 3<>"/dev/tcp/$net.$i/5555") 2>/dev/null && echo "$net.$i" > "$tmp/$i" ) &
@@ -98,149 +123,262 @@ scan() {
   printf '%s\n' "${found[@]}" | awk 'NF && !seen[$0]++'
 }
 where_ip="On the TV: Settings › Network & Internet › your Wi-Fi network. The TV's IP address is listed there."
-if [[ -z "$addr" ]]; then
-  me="$(my_ip)"
-  if [[ "$me" =~ ^([0-9]+\.[0-9]+\.[0-9]+)\.[0-9]+$ ]]; then
-    say "${B}Looking for your TV on the network (${BASH_REMATCH[1]}.x)…${N}"
-    tvs=(); while IFS= read -r t; do [[ -n "$t" ]] && tvs+=("$t"); done < <(scan "${BASH_REMATCH[1]}")
-  else
-    tvs=()
-  fi
-  if (( ${#tvs[@]} == 1 )); then
-    addr="${tvs[0]}"; ok "Found a TV at $addr"
-  elif (( ${#tvs[@]} > 1 )); then
-    say "Found more than one device that allows debugging:"
-    for i in "${!tvs[@]}"; do say "  $((i + 1)). ${tvs[$i]}"; done
-    pick="$(ask "Which one is your TV? Type its number and press Enter: ")"
-    if ! [[ "$pick" =~ ^[0-9]+$ ]] || (( pick < 1 || pick > ${#tvs[@]} )); then stop "That isn't one of the numbers. Run this again."; fi
-    addr="${tvs[$((pick - 1))]}"
-  else
-    note "Didn't find the TV by itself: Network debugging is probably still off on the TV (docs/adb.md, steps 1 and 2)."
-    say "  • If the TV's Developer options has ${B}Wireless debugging${N} instead of Network debugging, type ${B}w${N} and press Enter."
-    say "  • Otherwise type the TV's IP address. $where_ip"
-    addr="$(ask "IP address (for example 192.168.1.50), or w: ")"
-    [[ -n "$addr" ]] || stop "No address typed. Run this again when you have the TV's IP address."
-  fi
-fi
 
-# Wireless debugging (Android 11+): pair once with the 6-digit code the TV shows, then connect.
-if [[ "$addr" == [wW] ]]; then
-  say ""
-  say "${B}On the TV:${N} Settings › System › Developer options › Wireless debugging: turn it on, then pick ${B}Pair device with pairing code${N}."
-  say "The TV shows an IP address and port (like 192.168.1.50:37123) and a 6-digit code."
+# Wireless debugging (Android 11+): pair once with the 6-digit code the TV shows. Prints the address to connect to.
+wireless() {
+  say "" >&2
+  say "${B}On the TV:${N} Settings › System › Developer options › Wireless debugging: turn it on, then pick ${B}Pair device with pairing code${N}." >&2
+  say "The TV shows an IP address and port (like 192.168.1.50:37123) and a 6-digit code." >&2
+  local hp code out a
   hp="$(ask "Type the IP address and port from that box: ")"
   code="$(ask "Type the 6-digit code: ")"
   out="$("$ADB" pair "$hp" "$code" 2>&1 || true)"
   [[ "$out" == *"Successfully paired"* ]] || stop "Pairing didn't work ($out). Open Pair device with pairing code again on the TV and type the new numbers."
-  ok "Paired"
-  say "Now go back one screen on the TV: under Wireless debugging it shows ${B}IP address & Port${N} (a different port)."
-  addr="$(ask "Type that IP address and port: ")"
-  [[ "$addr" == *:* ]] || stop "That needs the port too, like 192.168.1.50:41234. Run this again."
-fi
+  ok "Paired" >&2
+  say "Now go back one screen on the TV: under Wireless debugging it shows ${B}IP address & Port${N} (a different port)." >&2
+  a="$(ask "Type that IP address and port: ")"
+  [[ "$a" == *:* ]] || stop "That needs the port too, like 192.168.1.50:41234. Run this again."
+  echo "$a"
+}
 
-# ---------------------------------------------------------------- connecting
-if [[ "$addr" != "-" ]]; then
-  [[ "$addr" == *:* ]] || addr="$addr:5555"
-  say "${B}Connecting to the TV at ${addr%:5555}…${N}"
-  out="$("$ADB" connect "$addr" 2>&1 || true)"
+# connect ADDRESS: adb connect, explained in plain words when it fails. Prints the device's name.
+connect() {
+  local a="$1" out
+  [[ "$a" == *:* ]] || a="$a:5555"
+  say "${B}Connecting to ${a%:5555}…${N}" >&2
+  out="$("$ADB" connect "$a" 2>&1 || true)"
   case "$out" in
-    *"connected to"*) ;;
-    *refused*) stop "The TV refused the connection: Network debugging is off. On the TV: Settings › System › Developer options › Network debugging (turn it on), then run this again." ;;
-    *"No route"*|*"timed out"*|*unreachable*) stop "Can't reach ${addr%:5555}. Check the address ($where_ip) and that the computer is on the same Wi-Fi." ;;
-    *) stop "Couldn't connect ($out). Check Network debugging is on, then run this again." ;;
+    *"connected to"*) echo "$a" ;;
+    *refused*) stop "${a%:5555} refused the connection: Network debugging is off. On the TV: Settings › System › Developer options › Network debugging (turn it on), then run this again." ;;
+    *"No route"*|*"timed out"*|*unreachable*) stop "Can't reach ${a%:5555}. Check the address ($where_ip) and that the computer is on the same Wi-Fi." ;;
+    *) stop "Couldn't connect to ${a%:5555} ($out). Check Network debugging is on, then run this again." ;;
   esac
-  export ANDROID_SERIAL="$addr"
-fi
+}
 
-state() { "$ADB" get-state 2>/dev/null || true; }
-if [[ "$(state)" != device ]]; then
+# A new device: from the network scan, by address, or by Wireless debugging. Prints its name.
+new_device() {
+  local net tvs=() t a i n
+  if [[ -z "${FLUIDTV_NO_SCAN:-}" ]] && [[ "$(my_ip)" =~ ^([0-9]+\.[0-9]+\.[0-9]+)\.[0-9]+$ ]]; then
+    net="${BASH_REMATCH[1]}"
+    say "${B}Looking for your TV on the network ($net.x)…${N}" >&2
+    while IFS= read -r t; do [[ -n "$t" ]] && tvs+=("$t"); done < <(scan "$net")
+  fi
+  if (( ${#tvs[@]} == 1 )); then
+    ok "Found a TV at ${tvs[0]}" >&2; connect "${tvs[0]}"; return
+  elif (( ${#tvs[@]} > 1 )); then
+    say "These allow debugging:" >&2
+    for i in "${!tvs[@]}"; do say "  $((i + 1)). ${tvs[$i]}" >&2; done
+    n="$(ask "Which one is your TV? [1-${#tvs[@]}] ")"
+    if [[ "$n" =~ ^[0-9]+$ ]] && (( n >= 1 && n <= ${#tvs[@]} )); then connect "${tvs[$((n - 1))]}"; return; fi
+  else
+    note "Didn't find the TV by itself: Network debugging is probably still off on the TV (docs/adb.md, steps 1 and 2)." >&2
+  fi
+  say "  • If the TV's Developer options has ${B}Wireless debugging${N} instead of Network debugging, type ${B}w${N}." >&2
+  say "  • Otherwise type the TV's IP address. $where_ip" >&2
+  a="$(ask "IP address (for example 192.168.1.50), or w: ")"
+  [[ -n "$a" ]] || stop "No address typed. Run this again when you have the TV's IP address."
+  if [[ "$a" == [wW] ]]; then a="$(wireless)"; fi
+  connect "$a"
+}
+
+# ---------------------------------------------------------------- picking devices
+model() { "$ADB" -s "$1" shell getprop ro.product.model 2>/dev/null | tr -d '\r'; }
+# Devices adb already knows, ready or waiting for "Allow" (one name per line).
+# The same TV connected twice (Network debugging on 5555 and Wireless debugging on another port)
+# is listed once, by its 5555 name.
+connected() {
+  "$ADB" devices 2>/dev/null | awk 'NR > 1 && ($2 == "device" || $2 == "unauthorized") {print $1}' |
+    awk '{n[NR] = $1; split($1, h, ":"); if ($1 ~ /:5555$/) main[h[1]] = 1}
+         END {for (i = 1; i <= NR; i++) {split(n[i], h, ":"); if (n[i] ~ /:5555$/ || !(h[1] in main) || n[i] !~ /:/) print n[i]}}'
+}
+label() { local m; m="$(model "$1")"; [[ "$1" == emulator-* ]] && m="${m:-Emulator} (emulator)"; printf '%s (%s)' "${m:-Unknown model}" "$1"; }
+
+targets=()
+if [[ -n "$serial" ]]; then
+  targets=("$serial")
+elif [[ -n "$addr" ]]; then
+  targets=("$(connect "$addr")") || exit 1
+else
+  devs=(); while IFS= read -r d; do [[ -n "$d" ]] && devs+=("$d"); done < <(connected)
+  if (( all )); then
+    (( ${#devs[@]} )) || stop "No devices are connected. Connect one first, or run this without --all."
+    targets=("${devs[@]}")
+  else
+    # Emulators only count when nothing else is connected.
+    tvs=(); for d in "${devs[@]}"; do [[ "$d" != emulator-* ]] && tvs+=("$d"); done
+    (( ${#tvs[@]} )) || tvs=("${devs[@]}")
+    if (( ${#tvs[@]} == 1 )); then
+      targets=("${tvs[0]}")
+    elif (( ${#tvs[@]} > 1 )); then
+      say "More than one device is connected to this computer:" >&2
+      for i in "${!devs[@]}"; do say "  $((i + 1)). $(label "${devs[$i]}")" >&2; done
+      say "  a. All of them" >&2
+      say "  n. Connect another one by its IP address" >&2
+      n="$(ask "Which one is your TV? [1-${#devs[@]}, a or n] ")"
+      case "$n" in
+        a|A) targets=("${devs[@]}") ;;
+        n|N) targets=("$(new_device)") || exit 1 ;;
+        *) if [[ "$n" =~ ^[0-9]+$ ]] && (( n >= 1 && n <= ${#devs[@]} )); then targets=("${devs[$((n - 1))]}")
+           else stop "That isn't one of the choices. Run this again."; fi ;;
+      esac
+    else
+      targets=("$(new_device)") || exit 1
+    fi
+  fi
+fi
+if (( pick_only )); then printf '%s\n' "${targets[@]}"; exit 0; fi
+
+# ---------------------------------------------------------------- setting one device up
+# Friendly names for what people recognise; anything else is shown by its Android name.
+pname() {
+  case "$1" in
+    *POST_NOTIFICATIONS) echo "Show notifications" ;;
+    *BLUETOOTH_CONNECT|*BLUETOOTH_SCAN) echo "Nearby devices (Bluetooth)" ;;
+    *READ_MEDIA_VISUAL_USER_SELECTED) echo "Photos and videos you pick" ;;
+    *READ_MEDIA_IMAGES) echo "Photos" ;; *READ_MEDIA_VIDEO) echo "Videos" ;; *READ_MEDIA_AUDIO) echo "Music and audio" ;;
+    *READ_EXTERNAL_STORAGE|*WRITE_EXTERNAL_STORAGE) echo "Files and storage" ;;
+    *ACCESS_FINE_LOCATION|*ACCESS_COARSE_LOCATION) echo "Location (local weather)" ;;
+    *RECORD_AUDIO) echo "Microphone (voice search)" ;;
+    *READ_CALENDAR) echo "Calendar" ;;
+    *NEARBY_WIFI_DEVICES) echo "Nearby Wi-Fi devices" ;;
+    *) echo "${1##*.}" ;;
+  esac
+}
+
+setup_device() {
+  local S="$1" pkg sdk ver mdl st i fails=0
+  a() { "$ADB" -s "$S" "$@"; }
+  sh() { "$ADB" -s "$S" shell "$@" 2>/dev/null | tr -d '\r'; }
+  has() { local p="$1" _k; shift; for _k in 1 2 3 4 5; do [[ "$(sh "$@")" == *"$p"* ]] && return 0; sleep 0.6; done; return 1; }
+  check() { if "$@"; then return 0; else fails=$((fails + 1)); return 1; fi; }
+
+  st="$(a get-state 2>/dev/null || true)"
+  if [[ "$st" != device ]]; then
+    say ""
+    say "${B}Now look at the TV ($S).${N} A box appears: \"Allow debugging?\" (or \"Allow network debugging?\")."
+    say "Pick ${B}Always allow from this computer${N}, then ${B}OK${N} (or Allow)."
+    for i in $(seq 60 -1 1); do
+      [[ "$(a get-state 2>/dev/null)" == device ]] && break
+      printf '\r  Waiting for you to press OK on the TV… %2ds ' "$i"; sleep 1
+    done
+    printf '\r%60s\r' ""
+    if [[ "$(a get-state 2>/dev/null)" != device ]]; then
+      bad "$S didn't allow it in time. Run this again and press OK on the TV when the box shows. (No box? Turn Network debugging off and on again on the TV.)"
+      return 1
+    fi
+  fi
+  mdl="$(sh getprop ro.product.model)"; ver="$(sh getprop ro.build.version.release)"; sdk="$(sh getprop ro.build.version.sdk)"; sdk="${sdk:-0}"
   say ""
-  say "${B}Now look at the TV.${N} A box appears: \"Allow debugging?\" (or \"Allow network debugging?\")."
-  say "Pick ${B}Always allow from this computer${N}, then ${B}OK${N} (or Allow)."
-  for s in $(seq 60 -1 1); do
-    [[ "$(state)" == device ]] && break
-    printf '\r  Waiting for you to press OK on the TV… %2ds ' "$s"; sleep 1
+  say "${B}Using: ${mdl:-this device} ($S)${N}, Android $ver"
+
+  # FluidTV itself: from a file, already there, or the newest release.
+  if [[ -n "$apk" ]]; then
+    [[ -f "$apk" ]] || { bad "There's no file called $apk. Check the name and run this again."; return 1; }
+    a install -r "$apk" >/dev/null && ok "Installed $(basename "$apk")" || { bad "Couldn't install $(basename "$apk")"; return 1; }
+  fi
+  pkg=""; for p in "$APP_ID" "$APP_ID.debug"; do [[ -n "$(sh pm path "$p")" ]] && { pkg="$p"; break; }; done
+  if [[ -z "$pkg" ]]; then
+    local abi f tmp base want got yn
+    abi="$(sh getprop ro.product.cpu.abi)"
+    case "$abi" in arm64-v8a) f="FluidTV-arm64-v8a.apk" ;; armeabi*) f="FluidTV-armeabi-v7a.apk" ;; x86_64) f="FluidTV-x86_64.apk" ;; *) f="FluidTV-universal.apk" ;; esac
+    yn="$(ask "FluidTV isn't on $S yet. Download the newest ($f) from GitHub and install it? [Y/n] ")"
+    [[ "$yn" =~ ^[Nn] ]] && { bad "FluidTV isn't installed on $S (docs/installation.md)"; return 1; }
+    tmp="$(mktemp -d)"; base="https://github.com/$REPO/releases/latest/download"
+    if ! curl -fsSL -o "$tmp/$f" "$base/$f" || ! curl -fsSL -o "$tmp/SHA256SUMS" "$base/SHA256SUMS"; then
+      bad "Couldn't download FluidTV. Check the computer is online, then run this again."; return 1
+    fi
+    want="$(awk -v f="$f" '$2 == f || $2 == "*"f {print $1}' "$tmp/SHA256SUMS")"
+    got="$( (sha256sum "$tmp/$f" 2>/dev/null || shasum -a 256 "$tmp/$f") | awk '{print $1}')"
+    [[ -n "$want" && "$want" == "$got" ]] || { bad "The download doesn't match its checksum, so it wasn't installed. Run this again later."; return 1; }
+    a install -r "$tmp/$f" >/dev/null || { bad "Couldn't install FluidTV on $S. Make sure there's free space, then run this again."; return 1; }
+    rm -rf "$tmp"; pkg="$APP_ID"; ok "FluidTV installed"
+  fi
+
+  if (( undo )); then
+    sh pm enable "$LAUNCHER" >/dev/null
+    sh cmd package set-home-activity "$LAUNCHER/.home.HomeActivity" >/dev/null
+    sh settings put secure enabled_accessibility_services null
+    sh am start -a android.intent.action.MAIN -c android.intent.category.HOME -p "$LAUNCHER" >/dev/null
+    ok "Google TV's home is back on $S (FluidTV is still in your apps)"
+    return 0
+  fi
+
+  # What the app asks for, straight from its manifest as installed.
+  local dump req
+  dump="$(sh dumpsys package "$pkg")"
+  req="$(awk '/requested permissions:/{f=1;next} f && !/^ +[a-z]+\.[A-Za-z_.]+/{f=0} f{sub(/^ +/,""); sub(/[: ].*/,""); print}' <<<"$dump" | sort -u)"
+  wants() { grep -qx "android.permission.$1" <<<"$req"; }
+
+  say "Setting FluidTV up…"
+  # Special access, through appops: each only where Android has it and the app asks for it.
+  if (( sdk >= 33 )); then
+    sh appops set "$pkg" ACCESS_RESTRICTED_SETTINGS allow
+    check has allow appops get "$pkg" ACCESS_RESTRICTED_SETTINGS && ok "Android's \"Restricted setting\" block lifted" || bad "Restricted setting block"
+  else skip "Restricted setting block: not needed before Android 13"; fi
+
+  local svc cur new
+  svc="$pkg/io.github.lin8x.fluidtv.service.HomeService"
+  cur="$(sh settings get secure enabled_accessibility_services)"
+  if [[ "$cur" == null || -z "$cur" ]]; then new="$svc"; elif [[ "$cur" == *"$svc"* ]]; then new="$cur"; else new="$cur:$svc"; fi
+  sh settings put secure enabled_accessibility_services "$new"; sh settings put secure accessibility_enabled 1
+  check has "$svc" settings get secure enabled_accessibility_services && ok "Accessibility: the Home button and phone remote" || bad "Accessibility"
+
+  sh cmd notification allow_listener "$pkg/io.github.lin8x.fluidtv.service.NotifListener"
+  check has "$pkg/" settings get secure enabled_notification_listeners && ok "Notification access" || bad "Notification access"
+
+  appop() { # appop PERMISSION OP "Plain name" [min sdk]
+    if ! wants "$1"; then return; fi
+    if (( sdk < ${4:-0} )); then skip "$3: not on Android $ver"; return; fi
+    sh appops set "$pkg" "$2" allow
+    check has allow appops get "$pkg" "$2" && ok "$3" || bad "$3"
+  }
+  appop PACKAGE_USAGE_STATS GET_USAGE_STATS "Usage access (Continue row)"
+  appop SYSTEM_ALERT_WINDOW SYSTEM_ALERT_WINDOW "Display over other apps (pop-ups)"
+  appop REQUEST_INSTALL_PACKAGES REQUEST_INSTALL_PACKAGES "Install unknown apps (updates)" 26
+  appop MANAGE_EXTERNAL_STORAGE MANAGE_EXTERNAL_STORAGE "All files access (the Files app)" 30
+
+  # Runtime permissions: whatever the manifest asks for that Android grants with pm grant.
+  local perm out shown=""
+  for perm in $req; do
+    [[ "$perm" == android.permission.* ]] || continue
+    case "$perm" in *.PACKAGE_USAGE_STATS|*.SYSTEM_ALERT_WINDOW|*.REQUEST_INSTALL_PACKAGES|*.MANAGE_EXTERNAL_STORAGE) continue ;; esac # done above
+    out="$(a shell pm grant "$pkg" "$perm" 2>&1 | tr -d '\r')"
+    case "$out" in
+      "") ;;
+      *"not a changeable permission type"*|*"is not a changeable"*|*"has not requested"*) continue ;; # not a runtime permission
+      *"Unknown permission"*|*"doesn't exist"*) [[ "$shown" == *"$(pname "$perm")"* ]] || skip "$(pname "$perm"): not on Android $ver"; shown+="|$(pname "$perm")"; continue ;;
+      *) continue ;;
+    esac
+    [[ "$shown" == *"|$(pname "$perm")"* ]] && continue
+    shown+="|$(pname "$perm")"
+    if grep -q "$perm: granted=true" <<<"$(sh dumpsys package "$pkg")"; then ok "$(pname "$perm")"; else fails=$((fails + 1)); bad "$(pname "$perm")"; fi
   done
-  printf '\r%60s\r' ""
-  if [[ "$(state)" != device ]]; then
-    "$ADB" disconnect "$addr" >/dev/null 2>&1 || true
-    stop "The TV didn't allow it in time. Run this again and press OK on the TV when the box shows. (No box? Turn Network debugging off and on again on the TV.)"
-  fi
-fi
-sh() { "$ADB" shell "$@" 2>/dev/null | tr -d '\r'; }
-# has PATTERN CMD…: the TV's answer to CMD contains PATTERN (asks a few times: some settings take a moment).
-has() { local p="$1" i; shift; for i in 1 2 3 4 5; do [[ "$(sh "$@")" == *"$p"* ]] && return 0; sleep 0.6; done; return 1; }
-ok "Connected to $(sh getprop ro.product.model) (Android $(sh getprop ro.build.version.release))"
 
-# ---------------------------------------------------------------- FluidTV on the TV
-if [[ -n "$apk" ]]; then
-  [[ -f "$apk" ]] || stop "There's no file called $apk. Check the name and run this again."
-  say "Installing $(basename "$apk")…"
-  "$ADB" install -r "$apk" >/dev/null || stop "Couldn't install $(basename "$apk"). Check it's a FluidTV APK, then run this again."
-  ok "Installed"
-fi
-pkg=""; for p in "$APP_ID" "$APP_ID.debug"; do [[ -n "$(sh pm path "$p")" ]] && { pkg="$p"; break; }; done
-if [[ -z "$pkg" ]]; then
-  abi="$(sh getprop ro.product.cpu.abi)"
-  case "$abi" in arm64-v8a) f="FluidTV-arm64-v8a.apk" ;; armeabi*) f="FluidTV-armeabi-v7a.apk" ;; x86_64) f="FluidTV-x86_64.apk" ;; *) f="FluidTV-universal.apk" ;; esac
-  yn="$(ask "FluidTV isn't on this TV yet. Download the newest ($f) from GitHub and install it? [Y/n] ")"
-  [[ "$yn" =~ ^[Nn] ]] && stop "Install FluidTV on the TV first (docs/installation.md), then run this again."
-  tmp="$(mktemp -d)"
-  base="https://github.com/$REPO/releases/latest/download"
-  if ! curl -fsSL -o "$tmp/$f" "$base/$f" || ! curl -fsSL -o "$tmp/SHA256SUMS" "$base/SHA256SUMS"; then
-    stop "Couldn't download FluidTV. Check the computer is online, then run this again."
-  fi
-  want="$(awk -v f="$f" '$2 == f || $2 == "*"f {print $1}' "$tmp/SHA256SUMS")"
-  got="$( (sha256sum "$tmp/$f" 2>/dev/null || shasum -a 256 "$tmp/$f") | awk '{print $1}')"
-  [[ -n "$want" && "$want" == "$got" ]] || stop "The download doesn't match its checksum, so it wasn't installed. Run this again later."
-  say "Installing $f…"
-  "$ADB" install -r "$tmp/$f" >/dev/null || stop "Couldn't install FluidTV on the TV. Make sure there's free space, then run this again."
-  rm -rf "$tmp"; pkg="$APP_ID"; ok "FluidTV installed"
-fi
+  # No battery optimisation, so background sync and the server link keep running.
+  sh dumpsys deviceidle whitelist "+$pkg" >/dev/null
+  check has "$pkg" dumpsys deviceidle whitelist && ok "No battery optimisation" || bad "Battery optimisation exemption"
 
-if (( undo )); then
-  say "${B}Giving Home back to Google TV…${N}"
-  sh pm enable "$LAUNCHER" >/dev/null
-  sh cmd package set-home-activity "$LAUNCHER/.home.HomeActivity" >/dev/null
-  sh settings put secure enabled_accessibility_services null
-  sh am start -a android.intent.action.MAIN -c android.intent.category.HOME -p "$LAUNCHER" >/dev/null
-  say ""; say "${G}${B}Done. Press Home on your remote.${N} (Google TV's home is back; FluidTV is still in your apps.)"
-  exit 0
-fi
-
-# ---------------------------------------------------------------- the settings, each checked
-say "${B}Setting FluidTV up…${N}"
-problems=()
-sdk="$(sh getprop ro.build.version.sdk)"
-if (( ${sdk:-0} >= 33 )); then
-  sh appops set "$pkg" ACCESS_RESTRICTED_SETTINGS allow
-  has allow appops get "$pkg" ACCESS_RESTRICTED_SETTINGS && ok "Android's \"Restricted setting\" block lifted" || problems+=("restricted settings")
-fi
-svc="$pkg/io.github.lin8x.fluidtv.service.HomeService"
-cur="$(sh settings get secure enabled_accessibility_services)"
-if [[ "$cur" == null || -z "$cur" ]]; then new="$svc"; elif [[ "$cur" == *"$svc"* ]]; then new="$cur"; else new="$cur:$svc"; fi
-sh settings put secure enabled_accessibility_services "$new"
-sh settings put secure accessibility_enabled 1
-has "$svc" settings get secure enabled_accessibility_services && ok "Home button and phone remote work (Accessibility on)" || problems+=("Accessibility")
-sh appops set "$pkg" GET_USAGE_STATS allow
-has allow appops get "$pkg" GET_USAGE_STATS && ok "Continue row (usage access)" || problems+=("usage access")
-sh cmd notification allow_listener "$pkg/io.github.lin8x.fluidtv.service.NotifListener"
-has "$pkg/" settings get secure enabled_notification_listeners && ok "Notifications" || problems+=("notification access")
-sh appops set "$pkg" MANAGE_EXTERNAL_STORAGE allow
-has allow appops get "$pkg" MANAGE_EXTERNAL_STORAGE && ok "Files app (all files access)" || problems+=("all files access")
-
-if (( replace )); then
+  # Home: Android's own setting, where the TV lets it count.
   sh cmd package set-home-activity "$pkg/io.github.lin8x.fluidtv.MainActivity" >/dev/null
-  if [[ -n "$(sh pm list packages "$LAUNCHER")" ]]; then
-    sh pm disable-user --user 0 "$LAUNCHER" >/dev/null
-    has "$LAUNCHER" pm list packages -d "$LAUNCHER" && ok "Home always opens FluidTV (undo: run this with --undo)" || problems+=("making FluidTV the only home")
+  if (( replace )) && [[ -n "$(sh pm list packages "$LAUNCHER")" ]]; then sh pm disable-user --user 0 "$LAUNCHER" >/dev/null; fi
+  if has "$pkg" cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME; then
+    ok "FluidTV is the home app"
+  elif [[ -n "$(sh pm list packages "$LAUNCHER")" ]]; then
+    skip "Home app: Google TV keeps its own, so FluidTV takes the Home button through Accessibility (or run with --replace)"
+  else
+    check false || bad "FluidTV as the home app"
   fi
-fi
 
-sh am start -n "$pkg/io.github.lin8x.fluidtv.MainActivity" >/dev/null
+  sh am start -n "$pkg/io.github.lin8x.fluidtv.MainActivity" >/dev/null
+  if (( fails )); then
+    bad "$fails item(s) above didn't stick on $S. Restart the TV (hold Power, Restart), then run this again."
+    return 1
+  fi
+  return 0
+}
+
+rc=0
+for t in "${targets[@]}"; do setup_device "$t" || rc=1; done
 say ""
-if (( ${#problems[@]} )); then
-  list="$(IFS=,; echo "${problems[*]}")"
-  stop "Almost: ${list//,/, } didn't stick. Restart the TV (hold Power, Restart), then run this again."
-fi
+(( rc )) && stop "Not everything worked; the lines with ✗ say what. Run this again after fixing it."
 say "${G}${B}Done. Press Home on your remote.${N}"

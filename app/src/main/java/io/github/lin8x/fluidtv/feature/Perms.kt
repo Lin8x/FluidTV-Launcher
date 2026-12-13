@@ -62,12 +62,19 @@ object Perms {
         return src == android.content.pm.PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE || src == android.content.pm.PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE
     }
 
+    /**
+     * "adb -s <this TV>:5555": every command FluidTV shows names this TV, so a computer that also has
+     * an emulator or another device connected doesn't answer "more than one device/emulator".
+     */
+    fun adbCmd(ip: String) = if (ip.isEmpty()) "adb" else "adb -s $ip:5555"
+
     /** The commands that lift the block and turn FluidTV's Accessibility service on, from a computer. */
-    fun restrictedFix(ctx: Context): String {
-        val p = ctx.packageName
-        return "adb shell appops set $p ACCESS_RESTRICTED_SETTINGS allow\n" +
-            "adb shell settings put secure enabled_accessibility_services $p/${HomeService::class.java.name}\n" +
-            "adb shell settings put secure accessibility_enabled 1"
+    fun restrictedFix(ctx: Context, ip: String = ""): String {
+        val p = ctx.packageName; val a = adbCmd(ip)
+        return (if (ip.isNotEmpty()) "adb connect $ip:5555\n" else "") +
+            "$a shell appops set $p ACCESS_RESTRICTED_SETTINGS allow\n" +
+            "$a shell settings put secure enabled_accessibility_services $p/${HomeService::class.java.name}\n" +
+            "$a shell settings put secure accessibility_enabled 1"
     }
 
     fun a11yOn(ctx: Context): Boolean = HomeService.instance != null ||
@@ -101,16 +108,16 @@ object Perms {
     }
 
     /** One-line ADB commands for TVs that hide these screens (Google TV hides several). */
-    fun adb(ctx: Context, k: String): String {
-        val p = ctx.packageName
+    fun adb(ctx: Context, k: String, ip: String = ""): String {
+        val p = ctx.packageName; val a = adbCmd(ip)
         return when (k) {
-            "home" -> restrictedFix(ctx)
-            "usage" -> "adb shell appops set $p GET_USAGE_STATS allow"
-            "notif" -> "adb shell cmd notification allow_listener $p/${NotifListener::class.java.name}"
-            "overlay" -> "adb shell appops set $p SYSTEM_ALERT_WINDOW allow"
-            "files" -> "adb shell appops set $p MANAGE_EXTERNAL_STORAGE allow"
-            "bt" -> "adb shell pm grant $p android.permission.BLUETOOTH_CONNECT"
-            "install" -> "adb shell appops set $p REQUEST_INSTALL_PACKAGES allow"
+            "home" -> restrictedFix(ctx, ip)
+            "usage" -> "$a shell appops set $p GET_USAGE_STATS allow"
+            "notif" -> "$a shell cmd notification allow_listener $p/${NotifListener::class.java.name}"
+            "overlay" -> "$a shell appops set $p SYSTEM_ALERT_WINDOW allow"
+            "files" -> "$a shell appops set $p MANAGE_EXTERNAL_STORAGE allow"
+            "bt" -> "$a shell pm grant $p android.permission.BLUETOOTH_CONNECT"
+            "install" -> "$a shell appops set $p REQUEST_INSTALL_PACKAGES allow"
             else -> ""
         }
     }

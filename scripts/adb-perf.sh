@@ -22,14 +22,10 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 [[ -n "$addr" ]] || die "Give the TV's address, or - for the connected one (see --help)"
-adb="$(adb_bin)"; [[ -x "$adb" ]] || die "adb not found; run ./scripts/setup.sh"
-if [[ "$addr" != "-" ]]; then
-  [[ "$addr" == *:* ]] || addr="$addr:5555"
-  "$adb" connect "$addr" >/dev/null 2>&1 || true
-  export ANDROID_SERIAL="$addr"
-fi
-[[ "$("$adb" get-state 2>/dev/null)" == device ]] || die "No TV connected. Is Network debugging on?"
-sh() { "$adb" shell "$@" | tr -d '\r'; }
+adb="$(adb_bin)"; serial="$(adb_device "$addr")" || exit 1
+[[ "$("$adb" -s "$serial" get-state 2>/dev/null)" == device ]] || die "$serial isn't answering. Is Network debugging on?"
+ok "Using: $("$adb" -s "$serial" shell getprop ro.product.model | tr -d '\r') ($serial)"
+sh() { "$adb" -s "$serial" shell "$@" | tr -d '\r'; }
 if [[ -z "$pkg" ]]; then for p in "$APP_ID" "$APP_ID.debug"; do sh pm path "$p" >/dev/null 2>&1 && { pkg="$p"; break; }; done; fi
 [[ -n "$pkg" ]] || die "FluidTV isn't installed on this device"
 key() { sh input keyevent "$1"; sleep "${2:-0.25}"; }

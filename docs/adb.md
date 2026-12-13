@@ -76,20 +76,54 @@ before any new computer gets in. Turn it off again when you're done.
 No Git Bash? In PowerShell, run these one at a time, with your TV's IP address in the first line:
 
 ```powershell
-adb connect 192.168.1.50:5555
+$TV = "192.168.1.50"
 ```
 
 ```powershell
-adb shell appops set io.github.lin8x.fluidtv ACCESS_RESTRICTED_SETTINGS allow
+adb connect ${TV}:5555
 ```
 
 ```powershell
-adb shell settings put secure enabled_accessibility_services io.github.lin8x.fluidtv/io.github.lin8x.fluidtv.service.HomeService
+adb -s ${TV}:5555 shell appops set io.github.lin8x.fluidtv ACCESS_RESTRICTED_SETTINGS allow
 ```
 
 ```powershell
-adb shell settings put secure accessibility_enabled 1
+adb -s ${TV}:5555 shell settings put secure enabled_accessibility_services io.github.lin8x.fluidtv/io.github.lin8x.fluidtv.service.HomeService
 ```
+
+```powershell
+adb -s ${TV}:5555 shell settings put secure accessibility_enabled 1
+```
+
+That covers the Home button; the script also grants the other permissions.
+
+**Seeing "more than one device/emulator"?** The emulator or another device is connected to this
+computer too. Name the TV with `-s ${TV}:5555` (`-s $TV:5555` in bash) (as above), or run `adb disconnect` and close the
+emulator. The setup script does this by itself.
+
+## One command for every permission
+
+The same script works on any number of devices. Run it with the TV (and anything else) connected:
+
+```bash
+./scripts/adb-setup.sh
+```
+
+It lists the connected devices, numbered with their model and address (an emulator next to the
+TV shows up too). Type a number, `a` for all of them, or `n` to connect another one by its IP.
+For each one it installs FluidTV if it isn't there (the newest release, checked against its
+checksums), then grants everything the app asks for in its manifest and checks it, one ✓ or ✗
+line each:
+
+- Android's "Restricted setting" block (Android 13 and newer)
+- Accessibility (the Home button) and notification access
+- usage access, display over other apps, install unknown apps, all files access
+- every runtime permission: media, nearby devices (Bluetooth), notifications, microphone…
+- no battery optimisation
+- FluidTV as the home app where the TV allows it (Google TV doesn't: use `--replace`)
+
+Anything this Android version doesn't have is skipped, with a line saying so. It ends with
+**Done. Press Home on your remote.** `./scripts/grant-permissions.sh` is the same script.
 
 ## Options
 
@@ -97,7 +131,10 @@ Add these at the end of the `| bash` line as `| bash -s -- <options>`:
 
 | Option | What it does |
 | --- | --- |
-| `192.168.1.50` | Use this TV address instead of looking for it |
+| `192.168.1.50` or `--ip 192.168.1.50` | Connect to this TV and set it up |
+| `--serial NAME` | A device that's already connected, by its `adb devices` name |
+| `--all` | Every connected device, one after the other |
+| `--yes` | Don't ask: install the newest release where FluidTV is missing |
 | `--replace` | Also make Home always open FluidTV (turns Google TV's own home screen off) |
 | `--undo` | Give Home back to Google TV |
 | `--install FluidTV.apk` | Install or update FluidTV from a file first |

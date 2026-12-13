@@ -33,6 +33,31 @@ sdk_dir() {
 }
 build_tool() { local d; d="$(sdk_dir)"; ls -d "$d"/build-tools/*/ 2>/dev/null | sort -V | tail -1 | sed "s#/\$#/$1#"; }
 adb_bin() { if have adb; then command -v adb; else echo "$(sdk_dir)/platform-tools/adb"; fi; }
+
+# adb_device [ADDRESS]: the one device a script talks to, printed as its adb name (scripts then pass
+# -s with it on every call, so "more than one device/emulator" can't happen). An ADDRESS (or "-")
+# from the command line, else ANDROID_SERIAL / FLUIDTV_ADB_SERIAL, else the only device connected;
+# with several it asks, numbered with model names (emulators last, picked only if alone).
+adb_device() {
+  local adb a="${1:-}" devs=() tvs=() emus=() d i n
+  adb="$(adb_bin)"; [[ -x "$adb" ]] || die "adb not found; run ./scripts/setup.sh"
+  if [[ -n "$a" && "$a" != - ]]; then
+    [[ "$a" == *:* ]] || a="$a:5555"
+    "$adb" connect "$a" >/dev/null 2>&1 || true
+    echo "$a"; return
+  fi
+  if [[ -n "${ANDROID_SERIAL:-${FLUIDTV_ADB_SERIAL:-}}" ]]; then echo "${ANDROID_SERIAL:-$FLUIDTV_ADB_SERIAL}"; return; fi
+  while IFS= read -r d; do [[ -n "$d" ]] && devs+=("$d"); done < <("$adb" devices | awk 'NR > 1 && $2 == "device" {print $1}')
+  for d in "${devs[@]}"; do if [[ "$d" == emulator-* ]]; then emus+=("$d"); else tvs+=("$d"); fi; done
+  devs=("${tvs[@]}" "${emus[@]}")
+  (( ${#devs[@]} )) || die "No device connected. Connect one: adb connect <TV address>:5555, or ./scripts/emulator.sh"
+  (( ${#devs[@]} == 1 )) && { echo "${devs[0]}"; return; }
+  echo "More than one device is connected:" >&2
+  for i in "${!devs[@]}"; do echo "  $((i + 1)). $("$adb" -s "${devs[$i]}" shell getprop ro.product.model 2>/dev/null | tr -d '\r') (${devs[$i]})" >&2; done
+  read -r -p "Which one? [1-${#devs[@]}] " n </dev/tty || true
+  [[ "$n" =~ ^[0-9]+$ ]] && (( n >= 1 && n <= ${#devs[@]} )) || die "That isn't one of the numbers (or set ANDROID_SERIAL)."
+  echo "${devs[$((n - 1))]}"
+}
 # Go runs from the machine if installed, otherwise in the official Go container (needs Docker).
 go_run() {
   if have go; then (cd server && "$@"); return; fi

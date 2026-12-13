@@ -15,9 +15,10 @@ pkg="$APP_ID.debug"
 while [[ $# -gt 0 ]]; do
   case "$1" in -h|--help) usage; exit 0 ;; --package) pkg="${2:?}"; shift 2 ;; *) die "Unknown option $1" ;; esac
 done
-adb="$(adb_bin)"; [[ "$("$adb" get-state 2>/dev/null)" == device ]] || die "No device connected"
+adb="$(adb_bin)"; serial="$(adb_device)" || exit 1
+[[ "$("$adb" -s "$serial" get-state 2>/dev/null)" == device ]] || die "$serial isn't answering"
 have python3 || die "Needs python3"
-sh() { "$adb" shell "$@" | tr -d '\r'; }
+sh() { "$adb" -s "$serial" shell "$@" | tr -d '\r'; }
 key() { sh input keyevent "$1"; sleep 0.45; }
 
 # The focused row's label: the first text under the focused node.

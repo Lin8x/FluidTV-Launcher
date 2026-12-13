@@ -466,7 +466,7 @@ fun AdbSteps(replace: Boolean = false) {
                     androidx.compose.foundation.text.BasicText(cmd, style = androidx.compose.ui.text.TextStyle(color = look.tfg, fontSize = 15.f, fontFamily = FontFamily.Monospace), maxLines = 3)
                 }
             }
-            T("Network debugging lets a computer on your home Wi-Fi change this TV's settings while it's on. Turn it off again in Developer options when you're done.", 14, 500, look.tmut, lines = 3)
+            T("Network debugging lets a computer on your home Wi-Fi change this TV's settings while it's on. Turn it off again in Developer options when you're done. Other devices connected to that computer too? The command picks this TV by its address.", 14, 500, look.tmut, lines = 3)
             T(if (ip.isNotEmpty()) "This TV: $ip" else "This TV's address: Settings › Network & Internet › your Wi-Fi", 20, 800)
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {

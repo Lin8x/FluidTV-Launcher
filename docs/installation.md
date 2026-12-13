@@ -27,7 +27,7 @@ Every release has the same file names, so these links always give the newest one
 | [`FluidTV-x86_64.apk`](https://github.com/Lin8x/FluidTV-Launcher/releases/latest/download/FluidTV-x86_64.apk) | The Android TV emulator |
 
 Many boxes run a 32-bit system on a 64-bit chip. To be sure, run
-`adb shell getprop ro.product.cpu.abi` (see below): it prints `arm64-v8a` or `armeabi-v7a`.
+`adb -s <TV address>:5555 shell getprop ro.product.cpu.abi` (see below): it prints `arm64-v8a` or `armeabi-v7a`.
 
 ## Install from a USB drive or the TV's browser
 
@@ -42,22 +42,31 @@ Many boxes run a 32-bit system on a 64-bit chip. To be sure, run
 On the TV: **Settings › System › About**, press OK on **Android TV OS build** seven times, then turn
 on **Developer options › USB debugging** (and **Network debugging** where the box has it). Find
 the TV's address in **Settings › Network**. On the computer (with
-[platform-tools](https://developer.android.com/tools/releases/platform-tools)):
+[platform-tools](https://developer.android.com/tools/releases/platform-tools)), with your TV's address:
 
 ```bash
-adb connect 192.168.1.50:5555
+TV=192.168.1.50
 ```
 
 ```bash
-adb shell getprop ro.product.cpu.abi
+adb connect $TV:5555
 ```
 
 ```bash
-adb install -r FluidTV-arm64-v8a.apk
+adb -s $TV:5555 shell getprop ro.product.cpu.abi
+```
+
+```bash
+adb -s $TV:5555 install -r FluidTV-arm64-v8a.apk
 ```
 
 Accept the prompt on the TV the first time. `-r` keeps your settings when you install a newer
-version.
+version. The commands below use the same `$TV`.
+
+**Seeing "more than one device/emulator"?** The emulator or another device is connected to this
+computer too. Name the TV with `-s $TV:5555` (as above), or run `adb disconnect` and close the
+emulator. The setup script does this by itself.
+
 
 ## Install with Obtainium
 
@@ -108,11 +117,11 @@ opening Google TV's own launcher. FluidTV notices and takes the Home button anot
   That makes FluidTV the home activity and turns Google TV's launcher off. By hand, it's:
 
   ```bash
-  adb shell cmd package set-home-activity io.github.lin8x.fluidtv/io.github.lin8x.fluidtv.MainActivity
+  adb -s $TV:5555 shell cmd package set-home-activity io.github.lin8x.fluidtv/io.github.lin8x.fluidtv.MainActivity
   ```
 
   ```bash
-  adb shell pm disable-user --user 0 com.google.android.apps.tv.launcherx
+  adb -s $TV:5555 shell pm disable-user --user 0 com.google.android.apps.tv.launcherx
   ```
 
 For a debug build, use the package name `io.github.lin8x.fluidtv.debug`.
@@ -133,22 +142,22 @@ curl -fsSL https://raw.githubusercontent.com/Lin8x/FluidTV-Launcher/main/scripts
 ```
 
 The script allows restricted settings, turns FluidTV's Accessibility service on, and grants usage,
-notification and all-files access. By hand:
+notification and all-files access. By hand (with `TV=` your TV's address, as above):
 
 ```bash
-adb connect 192.168.1.50:5555
+adb connect $TV:5555
 ```
 
 ```bash
-adb shell appops set io.github.lin8x.fluidtv ACCESS_RESTRICTED_SETTINGS allow
+adb -s $TV:5555 shell appops set io.github.lin8x.fluidtv ACCESS_RESTRICTED_SETTINGS allow
 ```
 
 ```bash
-adb shell settings put secure enabled_accessibility_services io.github.lin8x.fluidtv/io.github.lin8x.fluidtv.service.HomeService
+adb -s $TV:5555 shell settings put secure enabled_accessibility_services io.github.lin8x.fluidtv/io.github.lin8x.fluidtv.service.HomeService
 ```
 
 ```bash
-adb shell settings put secure accessibility_enabled 1
+adb -s $TV:5555 shell settings put secure accessibility_enabled 1
 ```
 
 The first command needs **Network debugging** on (**Settings › System › Developer options**; to show
@@ -169,7 +178,7 @@ If you used the ADB way, Google TV's launcher is turned off, so turn it back on 
 curl -fsSL https://raw.githubusercontent.com/Lin8x/FluidTV-Launcher/main/scripts/adb-setup.sh | bash -s -- --undo
 ```
 
-or `adb shell pm enable com.google.android.apps.tv.launcherx`.
+or `adb -s <TV address>:5555 shell pm enable com.google.android.apps.tv.launcherx`.
 
 ## Permissions some TVs hide
 
@@ -177,19 +186,19 @@ Some boxes hide the screens for Usage access, Notification access, All files acc
 Accessibility. FluidTV shows the matching command when it needs one:
 
 ```bash
-adb shell appops set io.github.lin8x.fluidtv GET_USAGE_STATS allow
+adb -s $TV:5555 shell appops set io.github.lin8x.fluidtv GET_USAGE_STATS allow
 ```
 
 ```bash
-adb shell cmd notification allow_listener io.github.lin8x.fluidtv/io.github.lin8x.fluidtv.service.NotifListener
+adb -s $TV:5555 shell cmd notification allow_listener io.github.lin8x.fluidtv/io.github.lin8x.fluidtv.service.NotifListener
 ```
 
 ```bash
-adb shell appops set io.github.lin8x.fluidtv MANAGE_EXTERNAL_STORAGE allow
+adb -s $TV:5555 shell appops set io.github.lin8x.fluidtv MANAGE_EXTERNAL_STORAGE allow
 ```
 
 ```bash
-adb shell settings put secure enabled_accessibility_services io.github.lin8x.fluidtv/io.github.lin8x.fluidtv.service.HomeService
+adb -s $TV:5555 shell settings put secure enabled_accessibility_services io.github.lin8x.fluidtv/io.github.lin8x.fluidtv.service.HomeService
 ```
 
 ## Uninstalling

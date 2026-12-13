@@ -123,21 +123,27 @@ For Android TV and Google TV boxes with Android 8.0 or newer. Pick one:
   - [`FluidTV-x86_64.apk`](https://github.com/Lin8x/FluidTV-Launcher/releases/latest/download/FluidTV-x86_64.apk) for the Android TV emulator.
 - **With adb from a computer:** turn on **Developer options › USB debugging** (and **Network
   debugging**) on the TV (press OK seven times on **Settings › System › About › Android TV OS
-  build**), then:
+  build**), then, with your TV's address:
 
   ```bash
-  adb connect 192.168.1.50:5555
+  TV=192.168.1.50
   ```
 
   ```bash
-  adb shell getprop ro.product.cpu.abi
+  adb connect $TV:5555
   ```
 
   ```bash
-  adb install -r FluidTV-arm64-v8a.apk
+  adb -s $TV:5555 shell getprop ro.product.cpu.abi
   ```
 
-  Use the APK that matches what the second command prints (`arm64-v8a` or `armeabi-v7a`).
+  ```bash
+  adb -s $TV:5555 install -r FluidTV-arm64-v8a.apk
+  ```
+
+  Use the APK that matches what the second command prints (`arm64-v8a` or `armeabi-v7a`). `-s`
+  names the TV, so it works with an emulator connected too. Easier: the setup script below
+  installs FluidTV and grants every permission in one go.
 - <a id="obtainium"></a>**With Obtainium:** [Obtainium](https://github.com/ImranR98/Obtainium)
   installs FluidTV from GitHub and keeps it updated. In Obtainium choose **Add app**, paste
   `https://github.com/Lin8x/FluidTV-Launcher`, and set **Filter APKs by regular expression** to
@@ -178,7 +184,8 @@ Home, so FluidTV takes the Home button another way (**Settings › System › Ho
 Accessibility for apps installed from a USB drive, a browser or a file manager ("restricted
 setting"). Phones have an "Allow restricted settings" menu; Google TV doesn't. FluidTV notices and
 shows the one-time fix, with a QR code. From a computer on the same Wi-Fi it's one command, which
-also grants the permissions some boxes hide ([step by step](docs/adb.md)):
+also grants every permission FluidTV can use, checking each one ([step by step](docs/adb.md)). With
+several devices connected (say an emulator next to the TV) it lists them to pick from, or `a` for all:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Lin8x/FluidTV-Launcher/main/scripts/adb-setup.sh | bash
@@ -247,7 +254,7 @@ On the TV: **Settings › Devices and linking › Link a device**.
 - **The server:** `docker compose pull && docker compose up -d`. Its data stays in the
   `fluidtv-data` volume.
 - **Uninstalling:** make a backup first if you want your settings. If you used the ADB Home method,
-  run `adb shell pm enable com.google.android.apps.tv.launcherx`, then uninstall FluidTV like any
+  run `adb -s <TV address>:5555 shell pm enable com.google.android.apps.tv.launcherx`, then uninstall FluidTV like any
   app (or `adb uninstall io.github.lin8x.fluidtv`). For the server, `docker compose down`; adding
   `-v` also deletes its data, which can't be undone.
 
