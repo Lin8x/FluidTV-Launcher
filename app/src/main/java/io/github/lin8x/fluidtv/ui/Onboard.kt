@@ -1,5 +1,7 @@
 package io.github.lin8x.fluidtv.ui
 
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -43,7 +45,7 @@ import io.github.lin8x.fluidtv.feature.requestPerm
 import kotlinx.coroutines.launch
 
 private val OB_SAVE = listOf("people", "home", "mode", "preset", "lock", "server", "phone", "homeTried")
-val OB = listOf("welcome", "name", "people", "home", "perms", "layout", "look", "remote", "lock", "connect", "done")
+val OB = listOf("welcome", "name", "people", "home", "adb", "perms", "layout", "look", "remote", "lock", "connect", "done")
 
 /** First-run setup and the welcome tour (mockup v6j). State lives in the layer's bag. */
 @Composable
@@ -66,12 +68,18 @@ fun Setup(l: Layer) {
     val s = OB[st]
     var gen by remember { mutableStateOf(0) }
     fun re(focus: String? = null) { gen++; l.root.want = focus; l.root.last = null; l.root.saved = null; ctl.refocus++ }
-    fun go(n: Int) {
-        l.d["st"] = n.coerceIn(0, OB.lastIndex)
+    // The ADB step only shows when ADB is part of the Home choice; going either way skips it otherwise.
+    fun shown(i: Int) = OB[i] != "adb" || o["home"] != "acc"
+    fun go(n0: Int) {
+        var n = n0.coerceIn(0, OB.lastIndex)
+        if (!shown(n)) n = (n + if (n0 >= st) 1 else -1).coerceIn(0, OB.lastIndex)
+        l.d["st"] = n
         if (!tour) ctl.set("D.obState", kotlinx.serialization.json.JsonObject(OB_SAVE.mapNotNull { k -> (o[k] as? String)?.let { k to js(it) } }.toMap() + ("st" to js(l.d["st"]))))
         re()
     }
     l.d["back"] = { if (o["pq"] != null) { permBack(o); re("pa") } else if (st > 0) go(st - 1) }
+    val visible = OB.indices.filter { shown(it) }
+    val vi = visible.indexOf(st).coerceAtLeast(0); val vn = visible.size - 1
     fun finish() {
         val owner = ctl.profiles.first { it.kind == "owner" }
         if (owner.n.isBlank()) ctl.setProfile(owner.id) { it.copy(n = (o["name"] as? String)?.ifBlank { null } ?: "Me") }
@@ -91,7 +99,7 @@ fun Setup(l: Layer) {
     var prim: Pair<String, () -> Unit>? = "Next" to { go(st + 1) }
     var sec: Pair<String, () -> Unit>? = null
     var ter: Pair<String, () -> Unit>? = null
-    var hiNext = false // the Home step: the PC finished the ADB setup, so Next lights up
+    var hiNext = false // the ADB step: the PC finished, so Next lights up
     val body: @Composable () -> Unit
     when (s) {
         "welcome" -> {
@@ -128,10 +136,8 @@ fun Setup(l: Layer) {
             }
         }
         "home" -> {
-            // With ADB chosen, notice within a couple of seconds when the PC has set the TV up.
-            val tick = if (o["home"] != "acc") androidx.compose.runtime.produceState(0) { while (true) { kotlinx.coroutines.delay(1500); value++ } }.value else 0
-            val isHome = ctl.isDefaultHome(); val a11y = tick >= 0 && Perms.a11yOn(ctl.ctx)
-            val pcDone = a11y && o["home"] != "acc"
+            val isHome = ctl.isDefaultHome(); val a11y = Perms.a11yOn(ctl.ctx)
+            val adb = o["home"] != "acc"
             title = "Make Home open FluidTV"
             para = when {
                 isHome -> "Done: FluidTV is your home app. Pressing Home on your remote opens it."
@@ -142,28 +148,55 @@ fun Setup(l: Layer) {
             body = {
                 ObChoice(o, "home", listOf(Triple("both", "Both ways", "Accessibility now, plus the ADB way as a backup"), Triple("acc", "Accessibility only", "No computer needed. A Google TV update can undo it"), Triple("adb", "ADB only", "Two minutes with a computer on your network. Always works")), "both", ::set)
                 T(when {
-                    o["home"] != "acc" -> "The steps are on the left. Doing it later? They're always in Settings › Devices and linking › This TV."
+                    adb -> "Next, we'll walk you through ADB and check it worked." + (tvIp().takeIf { it.isNotEmpty() }?.let { " This TV's address is $it." } ?: "")
                     Perms.restricted(ctl.ctx) -> "This TV blocks Accessibility for apps installed from a USB drive or browser. FluidTV shows the one-time fix."
                     else -> "Stuck later? Hold Home for 5 seconds to go back to the TV's own home screen."
                 }, 14, 500, look.tmut, Modifier.padding(top = 10.u), lines = 2)
             }
-            hiNext = pcDone
-            if (pcDone) {
-                prim = "Next" to { go(st + 1) }
-            } else if (!isHome && !(a11y && o["home"] != "adb")) {
-                prim = (if (o["home"] != "acc") "Set it up" else "Set it up now") to {
+            if (!isHome && !(a11y && o["home"] != "adb")) {
+                prim = "Set it up now" to {
                     o["homeTried"] = "1"
                     ctl.askHomeRole { ok ->
                         when {
-                            ok -> { ctl.toast("FluidTV is now your home app"); re("obnext") }
-                            o["home"] == "adb" -> { ctl.push("adbhome"); re("obnext") }
+                            ok -> { ctl.toast("FluidTV is now your home app"); if (adb) go(st + 1) else re("obnext") }
+                            o["home"] == "adb" -> go(st + 1) // the ADB step
                             else -> ctl.requestPerm("home") { re("obnext") }
                         }
                     }
                 }
-                sec = (if (o["home"] != "acc") "Skip" else "Skip for now") to { go(st + 1) }
+                sec = "Skip for now" to { go(OB.indexOf("perms")) } // skips the ADB step too
             }
-            if (o["home"] != "acc") ter = "Bigger steps" to { ctl.push("adbtv") }
+        }
+        "adb" -> {
+            // Watches for what adb-setup.sh changes (Accessibility on), every couple of seconds, while open.
+            val tick = androidx.compose.runtime.produceState(0) { while (true) { kotlinx.coroutines.delay(1500); value++ } }.value
+            val done = tick >= 0 && Perms.a11yOn(ctl.ctx)
+            if (done && ctl.D("adbLater").b()) ctl.set("D.adbLater", 0)
+            val check = (o["adbCheck"] as? String).orEmpty()
+            title = if (done) "ADB is set up" else "Set up ADB now"
+            para = if (done) "Your PC changed the settings. Home now opens FluidTV, even if Google TV blocks Accessibility."
+                else "Follow the steps on the left on your PC. When it says Done, check it here."
+            body = {
+                val (ok, head, sub) = when {
+                    done -> Triple(true, "✓ Done, your PC set it up", "Try it any time: press Home on your remote")
+                    check == "checking" -> Triple(false, "Checking…", "Looking for the settings your PC changed.")
+                    check == "failed" -> Triple(false, "Not done yet", "Make sure step 4 was allowed on the TV, then check again.")
+                    else -> Triple(false, "Waiting for your PC", "FluidTV notices by itself when it's done, or press Check it worked.")
+                }
+                val pulse = if (!ok && check.isEmpty()) loopAlpha() else 1f
+                Row(Modifier.width(720.u).clip(RoundedCornerShape(18.u)).background(if (ok) Color(0x332FBF71) else look.card).padding(18.u),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.u)) {
+                    Box(Modifier.size(14.u).alpha(pulse).clip(CircleShape).background(when { ok -> Color(0xFF2FBF71); check == "failed" -> Color(0xFFFFB86B); else -> look.acc }))
+                    Column { T(head, 19, 800); T(sub, 15, 500, look.tmut, lines = 2) }
+                }
+                Box(Modifier.padding(top = 14.u)) { Chip("Bigger steps", "ob_bigger") { ctl.push("adbtv") } }
+            }
+            prim = if (done) "Next" to { go(st + 1) } else "Check it worked" to {
+                o["adbCheck"] = "checking"; re("obnext")
+                ctl.later(900) { o["adbCheck"] = if (Perms.a11yOn(ctl.ctx)) "" else "failed"; re("obnext") }
+            }
+            hiNext = done
+            sec = if (done) null else "Do it later" to { ctl.set("D.adbLater", 1); o["adbCheck"] = ""; go(st + 1) }
         }
         "perms" -> {
             val pq = o["pq"] as? List<*>
@@ -279,7 +312,8 @@ fun Setup(l: Layer) {
             body = { Column(verticalArrangement = Arrangement.spacedBy(8.u)) {
                 listOf("Profiles" to when (o["people"]) { "me" -> "Just you"; "guest" -> "You and Guest"; else -> "You, Kids and Guest" },
                     "Layout" to "${o["mode"]} mode · ${o["preset"]}", "Lock" to when (o["lock"]) { "none" -> "None"; "pw" -> "Password"; else -> if (ctl.hasPin()) "PIN" else "None" },
-                    "Permissions" to "$al of ${PERMS.size} allowed", "Server" to (ctl.D("server.url").s().ifEmpty { "Not now" }), "Apps found" to "${ctl.items.values.count { it.src == "android" }}")
+                    "Permissions" to "$al of ${PERMS.size} allowed",
+                    "Home button" to when { o["home"] == "acc" -> if (Perms.a11yOn(ctl.ctx)) "Accessibility" else "Not set up yet"; Perms.a11yOn(ctl.ctx) -> "Set up (ADB)"; else -> "ADB not set up yet" }, "Server" to (ctl.D("server.url").s().ifEmpty { "Not now" }), "Apps found" to "${ctl.items.values.count { it.src == "android" }}")
                     .forEach { (a, b) -> Row { T(a, 17, 700, modifier = Modifier.width(180.u)); T(b, 17, 500, look.tmut) } }
             } }
             prim = "Go to my home screen" to { finish() }
@@ -300,16 +334,16 @@ fun Setup(l: Layer) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.u)) {
                     if (st > 0 && s != "done" && o["pq"] == null) Btn("Back", "obback") { go(st - 1) }
                     // Four buttons fill the row (the Home step with ADB): the step count makes room.
-                    if (s != "welcome" && !(ter != null && sec != null && prim != null)) T("Step $st of ${OB.size - 1}", 14, 600, look.tmut)
+                    if (s != "welcome") T("Step $vi of $vn", 14, 600, look.tmut)
                     Spacer(Modifier.weight(1f))
                     ter?.let { (t, f) -> Btn(t, "obter") { f() } }
                     sec?.let { (t, f) -> Btn(t, "obsec") { f() } }
-                    prim?.let { (t, f) -> Btn(t, "obnext", def = s in setOf("welcome", "remote", "done", "perms") || (s == "name" && (o["name"] as? String).orEmpty().isNotBlank()) || (s == "home" && hiNext), pri = true) { f() } }
+                    prim?.let { (t, f) -> Btn(t, "obnext", def = s in setOf("welcome", "remote", "done", "perms") || (s == "name" && (o["name"] as? String).orEmpty().isNotBlank()) || (s == "adb" && hiNext), pri = true) { f() } }
                 }
             }
         }
         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.u).background(look.card)) {
-            Box(Modifier.fillMaxWidth(st / (OB.size - 1f)).height(4.u).background(look.acc))
+            Box(Modifier.fillMaxWidth(vi / vn.toFloat().coerceAtLeast(1f)).height(4.u).background(look.acc))
         }
     }
 }
@@ -379,3 +413,8 @@ private fun Tip(g: String, t: String, s: String) {
         Column { T(t, 18, 700); T(s, 15, 500, look.tmut) }
     }
 }
+
+/** A soft pulse (0.35 → 1) for "waiting" dots. */
+@Composable
+fun loopAlpha(): Float = androidx.compose.animation.core.rememberInfiniteTransition(label = "pulse")
+    .animateFloat(.35f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(800), androidx.compose.animation.core.RepeatMode.Reverse), label = "pa").value

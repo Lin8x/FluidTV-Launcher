@@ -117,7 +117,8 @@ fun ObVisual(s: String, o: Map<String, Any?>, gen: Int) {
                 T(when (who) { "me" -> "Just you. No picker at start."; "guest" -> "You and a Guest. A picker shows at start."; else -> "You, Kids and Guest. A picker shows at start." },
                     16, 600, look.tmut, Modifier.padding(top = 18.u))
             }
-            "home" -> if (o["home"] != "acc") AdbGuideVis() else HomeVis(on, false)
+            "home" -> HomeVis(on, o["home"] != "acc")
+            "adb" -> AdbGuideVis()
             "perms" -> androidx.compose.runtime.key(o["pi"], o["pq"]) { PermsVis(o, on, gen) }
             "layout" -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.u)) {
                 MiniLayout((o["mode"] as? String) ?: "Fluid", on); T("${o["mode"] ?: "Fluid"} mode", 17, 700, look.tmut)
@@ -230,7 +231,7 @@ val OB_ADB_STEPS = listOf(
     "Back › Developer options › turn on Network debugging (or Wireless debugging).",
     "On a PC on the same Wi-Fi, paste this in a terminal:",
     "On the TV, pick Always allow from this computer.",
-    "When the PC says Done, press Next here.",
+    "When the PC says Done, press Check it worked.",
 )
 
 /** A dashed line whose dashes march to the right. */

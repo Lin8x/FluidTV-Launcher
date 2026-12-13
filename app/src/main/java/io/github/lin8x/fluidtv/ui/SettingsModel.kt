@@ -385,10 +385,11 @@ object SettingsModel {
                 Ac("Optional: link your PC with the FluidTV server", "pclink", "Lets the TV see when your PC is awake. Not needed for Steam Link or waking it."),
                 Ac("Use Moonlight instead", "moonlight"))
         }),
-        Sec("This TV", "play", sum = { _ -> tvIp().ifEmpty { "Not connected" } }, rows = { _ ->
+        Sec("This TV", "play", sum = { c -> tvIp().ifEmpty { "Not connected" } + if (c.D("adbLater").b() && !io.github.lin8x.fluidtv.feature.Perms.a11yOn(c.ctx)) " · ADB not set up yet" else "" }, rows = { _ ->
             listOf(
                 Ac("Address", "tvaddr", v = { _ -> tvIp().ifEmpty { "Not connected" } }),
-                Ac("ADB from your PC", "adbtv", "Lifts Android's Accessibility block and sets up the Home button from a computer."),
+                Ac("ADB from your PC", "adbtv", "Lifts Android's Accessibility block and sets up the Home button from a computer.",
+                    { c -> if (io.github.lin8x.fluidtv.feature.Perms.a11yOn(c.ctx)) "Set up" else if (c.D("adbLater").b()) "ADB not set up yet" else "" }),
                 Ac("Phone page", "phonepage", v = { c -> io.github.lin8x.fluidtv.feature.Remote.base(c)?.substringAfter("://") ?: "Off" }))
         }),
         Sec("TVs and sync", "remote", sum = { c -> if (c.D("syncMode").s() == "Off") "Off" else "${tvs(c.tvCount())} · ${c.D("syncMode").s().lowercase()}" }, rows = { c ->

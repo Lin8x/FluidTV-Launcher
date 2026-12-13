@@ -492,6 +492,10 @@ class Ctl(val ctx: Context, val repo: AppRepo, private val store: Store) {
 
     fun handleIntent(i: android.content.Intent) {
         i.getStringExtra("fluidtv.go")?.let { if (!locked()) { clearL(); go(it) } }
+        // Debug builds only, for UI tests: open the welcome tour at a step ("adb", "home", …).
+        if (io.github.lin8x.fluidtv.BuildConfig.DEBUG) i.getStringExtra("fluidtv.obstep")?.let { stp ->
+            val n = OB.indexOf(stp); if (n >= 0) { clearL(); push("setup", "st" to n, "tour" to true) }
+        }
     }
 
     fun boot(firstStart: Boolean) {

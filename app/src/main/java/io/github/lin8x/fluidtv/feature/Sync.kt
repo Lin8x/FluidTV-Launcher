@@ -63,7 +63,7 @@ object Sync {
 
     /** Never leaves this TV when "Each TV keeps its own network, display and sound" is on. */
     private val LOCAL = listOf("sec", "via", "vpn", "wgConf", "vm", "killsw", "home", "homePaused", "obState", "permAsked", "stRoot", "stDir", "stTree", "tvName", "tvId", "tvOwn",
-        "bootSeen", "wrong", "ob", "server", "syncPending", "syncKeys", "syncClock", "argon", "syncHist", "syncSeq", "syncTs", "pc", "geoCity", "lat", "lon", "bkLast", "bks")
+        "bootSeen", "wrong", "ob", "server", "syncPending", "syncKeys", "syncClock", "argon", "syncHist", "syncSeq", "adbLater", "obState", "syncTs", "pc", "geoCity", "lat", "lon", "bkLast", "bks")
 
     private fun category(p: String, k: String): String = when {
         p == "P" || k.startsWith("pin") || k.startsWith("lock") || k.startsWith("decoy") || k in setOf("showPicker", "defProf", "guestHidden", "autoWipe") -> "Profiles, PINs and locks"
