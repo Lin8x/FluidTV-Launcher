@@ -168,7 +168,7 @@ fun defD(): JsonObject = jo(
     "syncEvery" to "Live (about 1 second)", "pcWake" to 1, "steamTile" to 0,
     "home" to "Both", "backup" to "Every change", "channel" to "Stable", "autoUpd" to 0,
     "bkComp" to "Maximum", "bkKeep" to "Last 30", "bkLast" to 0L,
-    "br" to jo("on" to 1, "engine" to "DuckDuckGo", "ads" to 1, "nav" to "Smart focus", "reader" to 1, "priv" to 0,
+    "br" to jo("on" to 1, "engine" to "DuckDuckGo", "ads" to 1, "nav" to "Links", "reader" to 1, "priv" to 0,
         "open" to "FluidTV Browser", "zoom" to 125, "home" to "", "bookmarks" to emptyList<Any>(), "reading" to emptyList<Any>()),
     "share" to "Auto-sync", "inbox" to 1,
     "ph" to jo("remote" to 1, "kb" to 1, "notif" to 1, "send" to 1, "clip" to 0, "wake" to 1, "find" to 1),

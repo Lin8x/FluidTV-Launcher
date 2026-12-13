@@ -418,7 +418,7 @@ object SettingsModel {
             ) + (if (c.D("br.on").b()) listOf(
                 Cy("D.br.engine", "Search with", listOf("DuckDuckGo", "Startpage", "Brave Search", "Google")),
                 Tg("D.br.ads", "Block ads, trackers and pop-ups"),
-                Cy("D.br.nav", "Remote control", listOf("Smart focus", "Pointer"), h = "Smart focus jumps between links and buttons with the arrows. Pointer moves a cursor like a mouse."),
+                Cy("D.br.nav", "Start in", listOf("Links", "Pointer"), h = "Links: the arrows jump between links, buttons and text boxes. Pointer: they move a cursor like a mouse. Hold OK or press ⏯ to switch any time."),
                 Tg("D.br.reader", "Offer reader view on articles"),
                 Tg("D.br.priv", "Private by default", h = "Forgets history, cookies and logins when you close it."),
                 Sl("D.br.zoom", "Text size", 75, 200, 25, "%"),

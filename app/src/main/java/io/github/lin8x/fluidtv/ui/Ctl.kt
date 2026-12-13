@@ -158,6 +158,8 @@ class Ctl(val ctx: Context, val repo: AppRepo, private val store: Store) {
         }
         // 0.2.5: focus no longer changes colours. "Match app" accent becomes the default accent, once;
         // the background tint is now the opt-in "tintBg" (off).
+        // 0.2.7: the browser's "Smart focus" became its own link mode, "Links".
+        if (d["br"]?.obj()?.get("nav")?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content } == "Smart focus") d = d.with(listOf("br", "nav"), js("Links"))
         if (d["m"]?.obj()?.get("tint") == null) {
             profiles.indices.forEach { i -> if (profiles[i].s["acc"].i(0) == io.github.lin8x.fluidtv.data.ACC_MATCH) profiles[i] = profiles[i].copy(s = profiles[i].s.with("acc", js(0))) }
             d = d.with(listOf("m", "tint"), js(1))

@@ -30,7 +30,7 @@ Every group, section and row from the mockup, saved per profile or per TV, with 
 - Files: a file manager for `Download/FluidTV` (and USB drives) with copy, move, rename, new folder, multi-select, delete with undo, details, and opening files in the right app.
 - Screenshots of any app (Accessibility, Android 11+) and screen recording (MediaProjection, H.264, the TV's own sound on Android 10+).
 - Network screen (live traffic, data today and per app, devices, settings), System monitor (memory, storage, temperature, Free up memory), About with update checks.
-- FluidTV Browser (WebView): bookmarks, ad and tracker blocking, reader view, private mode, text size, link-to-link focus or a D-pad pointer.
+- FluidTV Browser (WebView), made for the remote: in **Links** mode the arrows jump between links, buttons and text boxes with an accent ring (the page scrolls when there's nothing further; text boxes open the TV keyboard); **Pointer** mode moves a mouse pointer that speeds up while held, scrolls at the edges and clicks the toolbar at the top edge. Hold OK or press ⏯ to switch, keeping your place. Up at the top of a page opens the toolbar (back, forward, reload, address, text size, bookmark, pointer, tabs); Menu shows tabs, each remembering where you were. Bookmarks, ad and tracker blocking, reader view, private mode.
 - Secure connection: Tor through [Orbot](https://orbot.app) (FluidTV starts it and routes its own traffic, FluidTV Browser and web apps through Orbot's proxy; Orbot's VPN mode covers every app; FluidTV offers to install Orbot when it's missing), or your own WireGuard tunnel (from a `.conf` file or typed in), or your VPN app. Kill switch for FluidTV's own traffic.
 - Home button: the Accessibility method (no computer) and the ADB method.
 
