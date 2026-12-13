@@ -25,6 +25,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // One FluidTV window at a time. Google TV can start a second one (a "home" task next to the
+        // normal one, e.g. when Home and the launcher icon both open FluidTV). Both would draw the same
+        // shared state, and focus requests would land in the other window: Settings or the lock showed,
+        // but the remote kept moving and opening things on the home screen behind. The older one goes.
+        live?.get()?.takeIf { it !== this && !it.isFinishing }?.finish()
+        live = java.lang.ref.WeakReference(this)
         ctl.activity = this
         if (!ctl.ready) lifecycleScope.launch {
             ctl.start(app.store.load())
@@ -64,6 +70,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (live?.get() !== this) { live?.get()?.takeIf { !it.isFinishing }?.finish(); live = java.lang.ref.WeakReference(this) }
         ctl.activity = this
         applyWindowFlags()
         ctl.onResume()
@@ -136,5 +143,10 @@ class MainActivity : ComponentActivity() {
         // Nothing took a D-pad press: focus got lost in a redraw, so put it back.
         if (!handled && e.action == KeyEvent.ACTION_DOWN && e.keyCode in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_CENTER) ctl.refocus++
         return handled
+    }
+
+    companion object {
+        /** The one live window (see onCreate). */
+        @Volatile private var live: java.lang.ref.WeakReference<MainActivity>? = null
     }
 }

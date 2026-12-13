@@ -447,6 +447,8 @@ fun AdbTv() {
     val ctl = LocalCtl.current
     CardBox("Set up with a computer (ADB)", "Once, from any computer on the same Wi-Fi. It lets FluidTV use the Home button and lifts Android's \"Restricted setting\" block.", 1180) {
         AdbSteps()
+        Spacer(Modifier.height(10.u))
+        AdbRecovery()
         Spacer(Modifier.height(12.u))
         Btn("Done", "at_done", def = true) { ctl.pop() }
     }
@@ -476,6 +478,21 @@ fun AdbSteps(replace: Boolean = false) {
     }
 }
 
+/** "If FluidTV freezes or misbehaves": the same script restarts, updates or undoes, filled in for this TV. */
+@Composable
+fun AdbRecovery() {
+    val look = LocalLook.current; val ip = tvIp()
+    Column(Modifier.padding(horizontal = 16.u), verticalArrangement = Arrangement.spacedBy(4.u)) {
+        T("If FluidTV freezes or misbehaves, paste one of these on the computer:", 15, 700)
+        listOf("Restart FluidTV (keeps the Home button working)" to adbCommand(ip, flag = "--restart"),
+            "Update to the newest version" to adbCommand(ip, flag = "--update"),
+            "Put Google TV's home screen back" to adbCommand(ip, undo = true)).forEach { (t, c) ->
+            T(t, 13, 600, look.tmut)
+            androidx.compose.foundation.text.BasicText(c, style = androidx.compose.ui.text.TextStyle(color = look.tfg, fontSize = 12.f, fontFamily = FontFamily.Monospace), maxLines = 2)
+        }
+    }
+}
+
 /** The steps on the ADB help screen (and docs/adb.md says the same). */
 val ADB_STEPS = listOf(
     "On this TV: Settings › System › About. Press OK on \"Android TV OS build\" 7 times, until it says you're a developer.",
@@ -486,8 +503,8 @@ val ADB_STEPS = listOf(
 )
 
 /** The one command to paste on the computer, with this TV's address when we know it (it finds the TV by itself otherwise). */
-fun adbCommand(ip: String, replace: Boolean = false, undo: Boolean = false): String {
-    val args = listOfNotNull(ip.ifEmpty { null }?.let { "--ip $it" }, if (replace) "--replace" else null, if (undo) "--undo" else null)
+fun adbCommand(ip: String, replace: Boolean = false, undo: Boolean = false, flag: String? = null): String {
+    val args = listOfNotNull(ip.ifEmpty { null }?.let { "--ip $it" }, if (replace) "--replace" else null, if (undo) "--undo" else null, flag)
     return "curl -fsSL https://raw.githubusercontent.com/Lin8x/FluidTV-Launcher/main/scripts/adb-setup.sh | bash" + if (args.isEmpty()) "" else " -s -- " + args.joinToString(" ")
 }
 

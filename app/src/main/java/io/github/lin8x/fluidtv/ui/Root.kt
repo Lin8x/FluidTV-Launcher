@@ -1,5 +1,7 @@
 package io.github.lin8x.fluidtv.ui
 
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -80,7 +82,12 @@ fun FluidRoot(ctl: Ctl) {
                 WallLayer(ctl, look)
                 val baseActive = ctl.layers.isEmpty()
                 FocusHost(ctl.baseRoot(), baseActive) {
-                    Box(Modifier.fillMaxSize().focusGroup()) { Base(ctl) }
+                    // While Settings, the lock, a menu, a dialog or the keyboard is open, the home screen
+                    // behind can't take focus or keys: a key that still lands here goes back to the layer.
+                    Box(Modifier.fillMaxSize()
+                        .focusProperties { onEnter = { if (ctl.layers.isNotEmpty()) cancelFocusChange() } }
+                        .onPreviewKeyEvent { if (ctl.layers.isNotEmpty()) { if (it.type == androidx.compose.ui.input.key.KeyEventType.KeyUp) ctl.refocus++; true } else false }
+                        .focusGroup()) { Base(ctl) }
                 }
                 ctl.layers.forEachIndexed { i, l ->
                     key(l) {

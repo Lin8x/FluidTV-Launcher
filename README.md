@@ -177,6 +177,7 @@ Home, so FluidTV takes the Home button another way (**Settings › System › Ho
   curl -fsSL https://raw.githubusercontent.com/Lin8x/FluidTV-Launcher/main/scripts/adb-setup.sh | bash -s -- --replace
   ```
 
+  FluidTV frozen? `curl -fsSL https://raw.githubusercontent.com/Lin8x/FluidTV-Launcher/main/scripts/adb-setup.sh | bash -s -- --ip <TV address> --restart`; newest version: the same with `--update`.
   To give Home back to Google TV: `curl -fsSL https://raw.githubusercontent.com/Lin8x/FluidTV-Launcher/main/scripts/adb-setup.sh | bash -s -- --undo`. Step by step for Linux, Mac and Windows:
   [docs/adb.md](docs/adb.md).
 

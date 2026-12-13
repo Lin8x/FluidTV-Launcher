@@ -155,7 +155,9 @@ curl -fsSL https://raw.githubusercontent.com/Lin8x/FluidTV-Launcher/main/scripts
 | `--all` | Every connected device, one after the other |
 | `--replace` | Also make Home always open FluidTV (turns Google TV's own home screen off) |
 | `--undo` | Give Home back to Google TV |
-| `--install FluidTV.apk` | Install or update FluidTV from a file first |
+| `--update` | Update FluidTV to the newest release (signature-checked), then restart it |
+| `--restart` | Restart FluidTV, keeping its Accessibility (the Home button) on |
+| `--apk FluidTV.apk` | Install a build from a file |
 | `--yes` | Don't ask: install the newest release where FluidTV is missing |
 
 The first line shows the script's version, like `FluidTV ADB setup (2026-12-13.2)`. Just after a
@@ -169,6 +171,32 @@ and so on.
 
 If FluidTV isn't on the TV yet, the script offers to download the newest release for your TV,
 checks it against the release's checksums and installs it.
+
+## If FluidTV freezes or misbehaves
+
+Paste one of these on the computer, with your TV's address:
+
+Restart FluidTV (it keeps the Home button working; a plain `am force-stop` would switch FluidTV's
+Accessibility off on Android 14):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Lin8x/FluidTV-Launcher/main/scripts/adb-setup.sh | bash -s -- --ip 192.168.1.50 --restart
+```
+
+Update to the newest version (checked against the release signature, then restarted):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Lin8x/FluidTV-Launcher/main/scripts/adb-setup.sh | bash -s -- --ip 192.168.1.50 --update
+```
+
+Put Google TV's home screen back:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Lin8x/FluidTV-Launcher/main/scripts/adb-setup.sh | bash -s -- --ip 192.168.1.50 --undo
+```
+
+FluidTV's own ADB screen (**Settings › Devices and linking › This TV › ADB from your PC**) shows the
+same three lines with the TV's address filled in.
 
 ## If something goes wrong
 

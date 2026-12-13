@@ -10,7 +10,9 @@
 #   ./scripts/adb-setup.sh --replace         also make Home always open FluidTV (turns Google TV's
 #                                            own home screen off; undo with --undo)
 #   ./scripts/adb-setup.sh --undo            give Home back to Google TV
-#   ./scripts/adb-setup.sh --install F.apk   install or update FluidTV from a file first
+#   ./scripts/adb-setup.sh --restart         FluidTV frozen? restart it, keeping the Home button working
+#   ./scripts/adb-setup.sh --update          update FluidTV to the newest release (checked against its signature)
+#   ./scripts/adb-setup.sh --apk F.apk       install a local build (same as --install)
 #   ./scripts/adb-setup.sh --yes             don't ask (install the newest release if FluidTV is missing)
 #
 # With several devices connected (an emulator next to the TV) it lists them, numbered with their
@@ -29,7 +31,7 @@
 set -o pipefail
 
 # Shown on the first line, so an old cached copy is easy to spot. Bump it when the script changes.
-SCRIPT_VERSION="2026-12-13.2"
+SCRIPT_VERSION="2026-12-13.3"
 APP_ID="io.github.lin8x.fluidtv"
 LAUNCHER="com.google.android.apps.tv.launcherx"
 # Google TV's stand-in that takes Home over when its launcher is off (and turns the launcher back on).
@@ -84,15 +86,19 @@ grants every permission it can use, checking each one. Copy any of these:
       also make Home always open FluidTV (turns Google TV's own home screen off)
   $(cmd --ip 192.168.1.50 --undo)
       give Home back to Google TV
-  $(cmd --install FluidTV-arm64-v8a.apk)
-      install or update FluidTV from a file first
+  $(cmd --ip 192.168.1.50 --restart)
+      FluidTV frozen? Restart it (keeps the Home button working)
+  $(cmd --ip 192.168.1.50 --update)
+      update FluidTV to the newest release (checked against the release signature)
+  $(cmd --ip 192.168.1.50 --apk FluidTV-arm64-v8a.apk)
+      install a build from a file
   --yes  don't ask (install the newest release where FluidTV is missing)
 
 More: https://github.com/$REPO/blob/main/docs/adb.md
 USAGE
 }
 
-addr=""; serial="${FLUIDTV_ADB_SERIAL:-}"; all=0; replace=0; undo=0; apk=""; yes=0; pick_only=0
+addr=""; serial="${FLUIDTV_ADB_SERIAL:-}"; all=0; replace=0; undo=0; apk=""; yes=0; pick_only=0; update=0; restart_only=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -h|--help) usage; exit 0 ;;
@@ -101,7 +107,9 @@ while [[ $# -gt 0 ]]; do
     --all) all=1; shift ;;
     --replace) replace=1; shift ;;
     --undo) undo=1; shift ;;
-    --install) apk="${2:?--install needs an APK file}"; shift 2 ;;
+    --install|--apk) apk="${2:?--apk needs an APK file}"; shift 2 ;;
+    --update) update=1; shift ;;
+    --restart) restart_only=1; shift ;;
     --yes|-y) yes=1; shift ;;
     --pick-only) pick_only=1; shift ;; # prints the devices it would set up, then stops (for tests)
     -) shift ;;                        # older spelling of "use what's connected"
@@ -271,7 +279,7 @@ else
     fi
   fi
 fi
-if (( pick_only )); then printf '%s\n' "${targets[@]}"; (( replace )) && echo "+replace"; (( undo )) && echo "+undo"; exit 0; fi
+if (( pick_only )); then printf '%s\n' "${targets[@]}"; (( replace )) && echo "+replace"; (( undo )) && echo "+undo"; (( update )) && echo "+update"; (( restart_only )) && echo "+restart"; exit 0; fi
 
 # ---------------------------------------------------------------- setting one device up
 # Friendly names for what people recognise; anything else is shown by its Android name.
@@ -290,11 +298,51 @@ pname() {
   esac
 }
 
+# The release key's fingerprint: SHA256SUMS must be signed by it (when gpg is on this computer).
+RELEASE_FPR="4C91C21A61E0B3EA1EF922299374D3E31E707A2F"
+# fetch_release ABI DIR: downloads the newest APK for this ABI into DIR, checks it against the
+# release's SHA256SUMS (and that file against the release signature). Prints the file's path.
+fetch_release() {
+  local abi="$1" dir="$2" f base want got
+  case "$abi" in arm64-v8a) f="FluidTV-arm64-v8a.apk" ;; armeabi*) f="FluidTV-armeabi-v7a.apk" ;; x86_64) f="FluidTV-x86_64.apk" ;; *) f="FluidTV-universal.apk" ;; esac
+  base="https://github.com/$REPO/releases/latest/download"
+  say "Downloading the newest $f…" >&2
+  curl -fsSL -o "$dir/$f" "$base/$f" && curl -fsSL -o "$dir/SHA256SUMS" "$base/SHA256SUMS" ||
+    { bad "Couldn't download FluidTV. Check the computer is online, then run this again." >&2; return 1; }
+  if command -v gpg >/dev/null; then
+    local g="$dir/gnupg"; mkdir -p "$g"; chmod 700 "$g"
+    if curl -fsSL -o "$dir/SHA256SUMS.asc" "$base/SHA256SUMS.asc" && curl -fsSL -o "$dir/key.asc" "$base/release-key.asc" &&
+       gpg --homedir "$g" --batch --quiet --import "$dir/key.asc" 2>/dev/null &&
+       [[ "$(gpg --homedir "$g" --batch --status-fd 1 --verify "$dir/SHA256SUMS.asc" "$dir/SHA256SUMS" 2>/dev/null)" == *"VALIDSIG $RELEASE_FPR"* ]]; then
+      ok "Release signature checked" >&2
+    else
+      bad "The release list isn't signed by the FluidTV release key, so nothing was installed." >&2; return 1
+    fi
+  else
+    note "gpg isn't installed, so only the checksum was checked (not the release signature)." >&2
+  fi
+  want="$(awk -v f="$f" '$2 == f || $2 == "*"f {print $1}' "$dir/SHA256SUMS")"
+  got="$( (sha256sum "$dir/$f" 2>/dev/null || shasum -a 256 "$dir/$f") | awk '{print $1}')"
+  [[ -n "$want" && "$want" == "$got" ]] || { bad "The download doesn't match its checksum, so it wasn't installed. Run this again later." >&2; return 1; }
+  echo "$dir/$f"
+}
+
 setup_device() {
   local S="$1" pkg sdk ver mdl st i fails=0
   a() { "$ADB" -s "$S" "$@" </dev/null; }
   sh() { "$ADB" -s "$S" shell "$@" </dev/null 2>/dev/null | tr -d '\r'; }
   has() { local p="$1" _k; shift; for _k in 1 2 3 4 5; do [[ "$(sh "$@")" == *"$p"* ]] && return 0; sleep 0.6; done; return 1; }
+  # Restart FluidTV so new permissions and settings take effect (Android applies some only at start).
+  # Android 14 switches an app's Accessibility service off when the app is force-stopped, so it's
+  # put back right after (otherwise Home stops opening FluidTV).
+  restart_fluidtv() {
+    local en on
+    en="$(sh settings get secure enabled_accessibility_services)"; on="$(sh settings get secure accessibility_enabled)"
+    sh am force-stop "$pkg"
+    if [[ -n "$en" && "$en" != null ]]; then sh settings put secure enabled_accessibility_services "$en"; sh settings put secure accessibility_enabled "${on:-1}"; fi
+    sh am start -n "$pkg/io.github.lin8x.fluidtv.MainActivity" >/dev/null
+    local _k; for _k in 1 2 3 4 5 6; do sleep 0.5; [[ -n "$(sh pidof "$pkg")" ]] && return 0; done; return 1
+  }
   local total=0 failed_names=()
   # check "Plain name" "what to do if it fails" COMMAND…: runs a read-back check, prints ✓ or ✗.
   check() {
@@ -328,26 +376,31 @@ setup_device() {
     a install -r "$apk" >/dev/null && ok "Installed $(basename "$apk")" || { bad "Couldn't install $(basename "$apk")"; return 1; }
   fi
   pkg=""; for p in "$APP_ID" "$APP_ID.debug"; do [[ -n "$(sh pm path "$p")" ]] && { pkg="$p"; break; }; done
-  if [[ -z "$pkg" ]]; then
-    local abi f tmp base want got yn
-    abi="$(sh getprop ro.product.cpu.abi)"
-    case "$abi" in arm64-v8a) f="FluidTV-arm64-v8a.apk" ;; armeabi*) f="FluidTV-armeabi-v7a.apk" ;; x86_64) f="FluidTV-x86_64.apk" ;; *) f="FluidTV-universal.apk" ;; esac
-    yn="$(ask "FluidTV isn't on $S yet. Download the newest ($f) from GitHub and install it? [Y/n] ")"
-    [[ "$yn" =~ ^[Nn] ]] && { bad "FluidTV isn't installed on $S (docs/installation.md)"; return 1; }
-    tmp="$(mktemp -d)"; base="https://github.com/$REPO/releases/latest/download"
-    if ! curl -fsSL -o "$tmp/$f" "$base/$f" || ! curl -fsSL -o "$tmp/SHA256SUMS" "$base/SHA256SUMS"; then
-      bad "Couldn't download FluidTV. Check the computer is online, then run this again."; return 1
+  if [[ -z "$pkg" || "$update" == 1 ]]; then
+    local tmp file yn
+    if [[ -z "$pkg" ]]; then
+      yn="$(ask "FluidTV isn't on $S yet. Download the newest from GitHub and install it? [Y/n] ")"
+      [[ "$yn" =~ ^[Nn] ]] && { bad "FluidTV isn't installed on $S (docs/installation.md)"; return 1; }
     fi
-    want="$(awk -v f="$f" '$2 == f || $2 == "*"f {print $1}' "$tmp/SHA256SUMS")"
-    got="$( (sha256sum "$tmp/$f" 2>/dev/null || shasum -a 256 "$tmp/$f") | awk '{print $1}')"
-    [[ -n "$want" && "$want" == "$got" ]] || { bad "The download doesn't match its checksum, so it wasn't installed. Run this again later."; return 1; }
-    a install -r "$tmp/$f" >/dev/null || { bad "Couldn't install FluidTV on $S. Make sure there's free space, then run this again."; return 1; }
-    rm -rf "$tmp"; pkg="$APP_ID"; ok "FluidTV installed"
+    tmp="$(mktemp -d)"
+    file="$(fetch_release "$(sh getprop ro.product.cpu.abi)" "$tmp")" || { rm -rf "$tmp"; return 1; }
+    [[ "$pkg" == "$APP_ID.debug" ]] && note "This TV runs a debug build; the release installs next to it."
+    a install -r "$file" >/dev/null || { rm -rf "$tmp"; bad "Couldn't install FluidTV on $S. Make sure there's free space, then run this again."; return 1; }
+    rm -rf "$tmp"; pkg="$APP_ID"
+    restart_fluidtv
+    ok "FluidTV $(sh dumpsys package "$pkg" | grep -m1 versionName | sed 's/.*versionName=//') installed"
+  fi
+
+  if (( restart_only )); then
+    # FluidTV frozen or acting up: restart it (keeping Accessibility on) and check Home still works.
+    check "FluidTV restarted" "unplug the TV for 10 seconds, then run this again" restart_fluidtv
+    return 0
   fi
 
   if (( undo )); then
     for p in "$LAUNCHER" "$WRAITH"; do [[ -n "$(sh pm list packages "$p")" ]] && sh pm enable "$p" >/dev/null; done
     sh cmd package set-home-activity "$LAUNCHER/.home.HomeActivity" >/dev/null
+    sh am force-stop "$pkg"   # Accessibility was turned off just above anyway
     sh am start -a android.intent.action.MAIN -c android.intent.category.HOME -p "$LAUNCHER" >/dev/null
     if [[ -z "$(sh pm list packages "$LAUNCHER")" ]]; then skip "No Google TV launcher on $S: nothing to give back"
     elif [[ -n "$(sh pm list packages -e "$LAUNCHER")" ]]; then ok "Google TV's home is back on $S (FluidTV is still in your apps)"
@@ -428,6 +481,8 @@ setup_device() {
     sh cmd package set-home-activity "$pkg/io.github.lin8x.fluidtv.MainActivity" >/dev/null
     check "Android's home app is FluidTV" "run the undo command below, restart the TV, then this again" home_is_fluidtv
   fi
+  # Restart FluidTV so everything granted above takes effect, then test Home for real.
+  check "FluidTV restarted" "open FluidTV from your apps" restart_fluidtv
   # Then the real test: press Home and see what comes to the front.
   sh am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n com.android.tv.settings/.MainSettings >/dev/null 2>&1 || true
   sleep 1.5
@@ -457,6 +512,8 @@ say ""
 say "Other things you can do (copy the whole line):"
 say "  Make Home always open FluidTV:   $(cmd "$d" --replace)"
 say "  Give Home back to Google TV:     $(cmd "$d" --undo)"
+say "  FluidTV frozen? Restart it:      $(cmd "$d" --restart)"
+say "  Update FluidTV:                  $(cmd "$d" --update)"
 (( ${#targets[@]} > 1 )) || say "  Set up every connected device:   $(cmd --all)"
 say ""
 (( rc )) && stop "Not everything worked; the lines with ✗ say what. Run this again after fixing it."

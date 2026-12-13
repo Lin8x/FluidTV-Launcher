@@ -60,6 +60,10 @@ expect "--replace --ip X keeps both" "192.168.1.50:5555 +replace" \
   FAKE_DEVICES=$'emulator-5554' -- --replace --ip 192.168.1.50
 expect "--undo with an address" "192.168.1.50:5555 +undo" \
   FAKE_DEVICES=$'emulator-5554' -- 192.168.1.50 --undo
+expect "--update --ip X in either order" "192.168.1.50:5555 +update" \
+  FAKE_DEVICES=$'emulator-5554' -- --update --ip 192.168.1.50
+expect "--ip X --restart" "192.168.1.50:5555 +restart" \
+  FAKE_DEVICES=$'emulator-5554' -- --ip 192.168.1.50 --restart
 # Piped into bash, as the docs say: adb must not eat the rest of the script (it ends with "Done").
 out="$(FLUIDTV_ADB_BIN="$tmp/adb" FLUIDTV_NO_SCAN=1 FAKE_DEVICES=$'192.168.1.41:5555' bash -s -- --pick-only --replace < "$here/adb-setup.sh" 2>/dev/null | tr '\n' ' ')"
 [[ "$out" == "192.168.1.41:5555 +replace " ]] && echo "✓ piped into bash with options after -s --" || { echo "✗ piped: got \"$out\""; fail=1; }

@@ -129,4 +129,15 @@ key 19; sleep 1; home_check "Up a row"
 key 20; sleep 1; home_check "Back down"
 for _ in $(seq 1 14); do key 21; done; sleep 1
 home_check "Back to the first tile"
+# ---------------------------------------------------------------- layers keep the keys
+step "Settings open: keys stay in Settings, nothing opens behind it"
+top() { sh dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity" | head -n1; }
+wins() { sh dumpsys activity activities | grep -E "ActivityRecord\{[^}]*$pkg/[^ ]*MainActivity" | grep -oE " t[0-9]+" | sort -u | wc -l; }
+sh am start -n "$pkg/$APP_ID.MainActivity" --es fluidtv.go settings >/dev/null 2>&1; sleep 2
+key 20; key 20; key 23; sleep 2
+if [[ "$(top)" != *"$pkg/"* ]]; then warn "An app opened behind Settings: $(top)"; fail=1
+elif ! sh uiautomator dump /sdcard/fluidtv-ui.xml >/dev/null 2>&1 || ! sh cat /sdcard/fluidtv-ui.xml | grep -q 'text="‹ Settings"\|text="Settings"'; then warn "Settings closed: the keys went to the home screen"; fail=1
+else ok "Down, Down, OK moved inside Settings; FluidTV still in front"; fi
+key 4; key 4; key 4
+(( $(wins) <= 1 )) && ok "One FluidTV window" || { warn "$(wins) FluidTV windows: focus can land in the wrong one"; fail=1; }
 (( fail )) && die "UI checks failed" || ok "UI checks passed"
