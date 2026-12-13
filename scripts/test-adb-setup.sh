@@ -54,4 +54,13 @@ expect "FLUIDTV_ADB_SERIAL picks one up front" "192.168.1.42:5555" \
   FAKE_DEVICES=$'192.168.1.41:5555\n192.168.1.42:5555' FLUIDTV_ADB_SERIAL=192.168.1.42:5555 --
 expect "--all takes every device" "192.168.1.41:5555 emulator-5554" \
   FAKE_DEVICES=$'192.168.1.41:5555\nemulator-5554' -- --all
+expect "--ip X --replace keeps both" "192.168.1.50:5555 +replace" \
+  FAKE_DEVICES=$'emulator-5554' -- --ip 192.168.1.50 --replace
+expect "--replace --ip X keeps both" "192.168.1.50:5555 +replace" \
+  FAKE_DEVICES=$'emulator-5554' -- --replace --ip 192.168.1.50
+expect "--undo with an address" "192.168.1.50:5555 +undo" \
+  FAKE_DEVICES=$'emulator-5554' -- 192.168.1.50 --undo
+# Piped into bash, as the docs say: adb must not eat the rest of the script (it ends with "Done").
+out="$(FLUIDTV_ADB_BIN="$tmp/adb" FLUIDTV_NO_SCAN=1 FAKE_DEVICES=$'192.168.1.41:5555' bash -s -- --pick-only --replace < "$here/adb-setup.sh" 2>/dev/null | tr '\n' ' ')"
+[[ "$out" == "192.168.1.41:5555 +replace " ]] && echo "✓ piped into bash with options after -s --" || { echo "✗ piped: got \"$out\""; fail=1; }
 exit "$fail"

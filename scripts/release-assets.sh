@@ -16,7 +16,7 @@ expected_assets() {
     FluidTV-Server-Linux-amd64.rpm FluidTV-Server-Linux-arm64.rpm \
     FluidTV-Server-macOS-amd64.tar.gz FluidTV-Server-macOS-arm64.tar.gz \
     FluidTV-Server-Windows-amd64.zip \
-    install.sh \
+    install.sh adb-setup.sh \
     latest.json
 }
 # Checksums and signatures, checked separately: a release with every file but no signature is

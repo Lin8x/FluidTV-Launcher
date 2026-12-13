@@ -148,7 +148,9 @@ class LinkTest {
         // With an emulator also connected, a bare "adb shell" fails with "more than one device/emulator".
         assertEquals("adb -s 192.168.1.41:5555", io.github.lin8x.fluidtv.feature.Perms.adbCmd("192.168.1.41"))
         assertEquals("adb", io.github.lin8x.fluidtv.feature.Perms.adbCmd(""))
-        assertTrue(io.github.lin8x.fluidtv.ui.adbCommand("192.168.1.41").endsWith("| bash -s -- 192.168.1.41"))
+        assertTrue(io.github.lin8x.fluidtv.ui.adbCommand("192.168.1.41").endsWith("| bash -s -- --ip 192.168.1.41"))
+        assertTrue(io.github.lin8x.fluidtv.ui.adbCommand("192.168.1.41", replace = true).endsWith("| bash -s -- --ip 192.168.1.41 --replace"))
+        assertTrue(io.github.lin8x.fluidtv.ui.adbCommand("", undo = true).endsWith("| bash -s -- --undo"))
     }
     @Test fun signsTheSameMessageAsTheServerChecks() {
         // server/proof.go: "fluidtv-auth-v1\n" + id + "\n" + nonce + "\n" + certFP

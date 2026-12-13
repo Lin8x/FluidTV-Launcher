@@ -112,7 +112,9 @@ fun AdbHome() {
     val ctl = LocalCtl.current; val look = LocalLook.current
     CardBox("Home button, the ADB way", "Home always opens FluidTV: from a computer on the same Wi-Fi, once.", 1180) {
         AdbSteps(replace = true)
-        T("To undo it later, run the same command with --undo instead of --replace.", 14, 500, look.tmut, Modifier.padding(16.u))
+        T("To give Home back to Google TV later, paste this instead:", 14, 500, look.tmut, Modifier.padding(start = 16.u, top = 12.u))
+        androidx.compose.foundation.text.BasicText(adbCommand(tvIp(), undo = true), Modifier.padding(horizontal = 16.u, vertical = 6.u),
+            style = androidx.compose.ui.text.TextStyle(color = look.tfg, fontSize = 14.f, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace), maxLines = 3)
         Btn("Done", "ah0", def = true) { ctl.pop() }
     }
 }

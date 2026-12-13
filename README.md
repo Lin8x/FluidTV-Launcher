@@ -177,7 +177,7 @@ Home, so FluidTV takes the Home button another way (**Settings › System › Ho
   curl -fsSL https://raw.githubusercontent.com/Lin8x/FluidTV-Launcher/main/scripts/adb-setup.sh | bash -s -- --replace
   ```
 
-  `--undo` gives Home back to Google TV. Step by step for Linux, Mac and Windows:
+  To give Home back to Google TV: `curl -fsSL https://raw.githubusercontent.com/Lin8x/FluidTV-Launcher/main/scripts/adb-setup.sh | bash -s -- --undo`. Step by step for Linux, Mac and Windows:
   [docs/adb.md](docs/adb.md).
 
 **If the Accessibility switch turns itself off** (it did on the onn): Android 13 and newer block

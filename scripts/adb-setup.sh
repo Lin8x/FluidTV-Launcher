@@ -28,8 +28,12 @@
 # optimisation, and FluidTV as the home app where Android allows it. Steps for people: docs/adb.md.
 set -o pipefail
 
+# Shown on the first line, so an old cached copy is easy to spot. Bump it when the script changes.
+SCRIPT_VERSION="2026-12-13.2"
 APP_ID="io.github.lin8x.fluidtv"
 LAUNCHER="com.google.android.apps.tv.launcherx"
+# Google TV's stand-in that takes Home over when its launcher is off (and turns the launcher back on).
+WRAITH="com.google.android.tungsten.setupwraith"
 REPO="Lin8x/FluidTV-Launcher"
 
 if [[ -t 1 ]]; then B=$'\e[1m'; G=$'\e[32m'; Y=$'\e[33m'; R=$'\e[31m'; N=$'\e[0m'; else B=""; G=""; Y=""; R=""; N=""; fi
@@ -52,10 +56,46 @@ ask() {
   printf '%s' "$a"
 }
 
+# How to run this script again, for the commands it prints: the local file when run from a
+# checkout, otherwise the curl line (piped into bash, $0 is just "bash").
+URL="https://raw.githubusercontent.com/$REPO/main/scripts/adb-setup.sh"
+if [[ -f "$0" && "$(basename "$0")" == adb-setup.sh ]]; then SELF="$0"; else SELF=""; fi
+cmd() {
+  local args="$*"; args="${args# }"
+  if [[ -n "$SELF" ]]; then echo "$SELF${args:+ $args}"
+  else echo "curl -fsSL $URL | bash${args:+ -s -- $args}"; fi
+}
+# for_dev SERIAL: the option that names this device again (--ip for a network TV, --serial otherwise).
+for_dev() { if [[ "$1" =~ ^([0-9.]+):5555$ ]]; then echo "--ip ${BASH_REMATCH[1]}"; else echo "--serial $1"; fi; }
+usage() {
+  cat <<USAGE
+Sets FluidTV up on your TV from this computer: picks the device, installs FluidTV if needed, and
+grants every permission it can use, checking each one. Copy any of these:
+
+  $(cmd "")
+      lists connected devices to pick from (or finds the TV on your network)
+  $(cmd --ip 192.168.1.50)
+      this TV, by its address
+  $(cmd --serial emulator-5554)
+      a device that's already connected, by its name in "adb devices"
+  $(cmd --all)
+      every connected device
+  $(cmd --ip 192.168.1.50 --replace)
+      also make Home always open FluidTV (turns Google TV's own home screen off)
+  $(cmd --ip 192.168.1.50 --undo)
+      give Home back to Google TV
+  $(cmd --install FluidTV-arm64-v8a.apk)
+      install or update FluidTV from a file first
+  --yes  don't ask (install the newest release where FluidTV is missing)
+
+More: https://github.com/$REPO/blob/main/docs/adb.md
+USAGE
+}
+
 addr=""; serial="${FLUIDTV_ADB_SERIAL:-}"; all=0; replace=0; undo=0; apk=""; yes=0; pick_only=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    -h|--help) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) usage; exit 0 ;;
     --ip) addr="${2:?--ip needs the TV address}"; shift 2 ;;
     --serial|-s) serial="${2:?--serial needs a device name from adb devices}"; shift 2 ;;
     --all) all=1; shift ;;
@@ -65,7 +105,8 @@ while [[ $# -gt 0 ]]; do
     --yes|-y) yes=1; shift ;;
     --pick-only) pick_only=1; shift ;; # prints the devices it would set up, then stops (for tests)
     -) shift ;;                        # older spelling of "use what's connected"
-    -*) stop "Unknown option $1. Run it with --help to see the options." ;;
+    -*) stop "Unknown option $1. To see the options, paste this:
+    $(cmd --help)" ;;
     *) addr="$1"; shift ;;
   esac
 done
@@ -107,8 +148,8 @@ my_ip() {
 # Anything on the network answering on port 5555 (Network debugging), plus what adb's own mDNS sees.
 scan() {
   local net="$1" found=() i
-  if "$ADB" mdns check >/dev/null 2>&1; then
-    while read -r _ kind hp; do [[ "$kind" == _adb-tls-connect* && -n "$hp" ]] && found+=("$hp"); done < <("$ADB" mdns services 2>/dev/null || true)
+  if "$ADB" mdns check </dev/null >/dev/null 2>&1; then
+    while read -r _ kind hp; do [[ "$kind" == _adb-tls-connect* && -n "$hp" ]] && found+=("$hp"); done < <("$ADB" mdns services </dev/null 2>/dev/null || true)
   fi
   local tmp pids=(); tmp="$(mktemp -d)"
   for i in $(seq 1 254); do
@@ -132,7 +173,7 @@ wireless() {
   local hp code out a
   hp="$(ask "Type the IP address and port from that box: ")"
   code="$(ask "Type the 6-digit code: ")"
-  out="$("$ADB" pair "$hp" "$code" 2>&1 || true)"
+  out="$("$ADB" pair "$hp" "$code" </dev/null 2>&1 || true)"
   [[ "$out" == *"Successfully paired"* ]] || stop "Pairing didn't work ($out). Open Pair device with pairing code again on the TV and type the new numbers."
   ok "Paired" >&2
   say "Now go back one screen on the TV: under Wireless debugging it shows ${B}IP address & Port${N} (a different port)." >&2
@@ -146,7 +187,7 @@ connect() {
   local a="$1" out
   [[ "$a" == *:* ]] || a="$a:5555"
   say "${B}Connecting to ${a%:5555}…${N}" >&2
-  out="$("$ADB" connect "$a" 2>&1 || true)"
+  out="$("$ADB" connect "$a" </dev/null 2>&1 || true)"
   case "$out" in
     *"connected to"*) echo "$a" ;;
     *refused*) stop "${a%:5555} refused the connection: Network debugging is off. On the TV: Settings › System › Developer options › Network debugging (turn it on), then run this again." ;;
@@ -182,17 +223,20 @@ new_device() {
 }
 
 # ---------------------------------------------------------------- picking devices
-model() { "$ADB" -s "$1" shell getprop ro.product.model 2>/dev/null | tr -d '\r'; }
+# Every adb call reads from /dev/null: piped into bash ("curl … | bash"), adb would otherwise
+# swallow the rest of this script from standard input and it would stop half way.
+model() { "$ADB" -s "$1" shell getprop ro.product.model </dev/null 2>/dev/null | tr -d '\r'; }
 # Devices adb already knows, ready or waiting for "Allow" (one name per line).
 # The same TV connected twice (Network debugging on 5555 and Wireless debugging on another port)
 # is listed once, by its 5555 name.
 connected() {
-  "$ADB" devices 2>/dev/null | awk 'NR > 1 && ($2 == "device" || $2 == "unauthorized") {print $1}' |
+  "$ADB" devices </dev/null 2>/dev/null | awk 'NR > 1 && ($2 == "device" || $2 == "unauthorized") {print $1}' |
     awk '{n[NR] = $1; split($1, h, ":"); if ($1 ~ /:5555$/) main[h[1]] = 1}
          END {for (i = 1; i <= NR; i++) {split(n[i], h, ":"); if (n[i] ~ /:5555$/ || !(h[1] in main) || n[i] !~ /:/) print n[i]}}'
 }
 label() { local m; m="$(model "$1")"; [[ "$1" == emulator-* ]] && m="${m:-Emulator} (emulator)"; printf '%s (%s)' "${m:-Unknown model}" "$1"; }
 
+say "${B}FluidTV ADB setup${N} ($SCRIPT_VERSION)" >&2
 targets=()
 if [[ -n "$serial" ]]; then
   targets=("$serial")
@@ -201,7 +245,8 @@ elif [[ -n "$addr" ]]; then
 else
   devs=(); while IFS= read -r d; do [[ -n "$d" ]] && devs+=("$d"); done < <(connected)
   if (( all )); then
-    (( ${#devs[@]} )) || stop "No devices are connected. Connect one first, or run this without --all."
+    (( ${#devs[@]} )) || stop "No devices are connected. To find the TV instead, paste this:
+    $(cmd "")"
     targets=("${devs[@]}")
   else
     # Emulators only count when nothing else is connected.
@@ -226,7 +271,7 @@ else
     fi
   fi
 fi
-if (( pick_only )); then printf '%s\n' "${targets[@]}"; exit 0; fi
+if (( pick_only )); then printf '%s\n' "${targets[@]}"; (( replace )) && echo "+replace"; (( undo )) && echo "+undo"; exit 0; fi
 
 # ---------------------------------------------------------------- setting one device up
 # Friendly names for what people recognise; anything else is shown by its Android name.
@@ -247,10 +292,16 @@ pname() {
 
 setup_device() {
   local S="$1" pkg sdk ver mdl st i fails=0
-  a() { "$ADB" -s "$S" "$@"; }
-  sh() { "$ADB" -s "$S" shell "$@" 2>/dev/null | tr -d '\r'; }
+  a() { "$ADB" -s "$S" "$@" </dev/null; }
+  sh() { "$ADB" -s "$S" shell "$@" </dev/null 2>/dev/null | tr -d '\r'; }
   has() { local p="$1" _k; shift; for _k in 1 2 3 4 5; do [[ "$(sh "$@")" == *"$p"* ]] && return 0; sleep 0.6; done; return 1; }
-  check() { if "$@"; then return 0; else fails=$((fails + 1)); return 1; fi; }
+  local total=0 failed_names=()
+  # check "Plain name" "what to do if it fails" COMMAND…: runs a read-back check, prints ✓ or ✗.
+  check() {
+    local name="$1" fix="$2"; shift 2; total=$((total + 1))
+    if "$@"; then ok "$name"; return 0; fi
+    fails=$((fails + 1)); failed_names+=("$name"); bad "$name${fix:+: $fix}"; return 1
+  }
 
   st="$(a get-state 2>/dev/null || true)"
   if [[ "$st" != device ]]; then
@@ -295,25 +346,37 @@ setup_device() {
   fi
 
   if (( undo )); then
-    sh pm enable "$LAUNCHER" >/dev/null
+    for p in "$LAUNCHER" "$WRAITH"; do [[ -n "$(sh pm list packages "$p")" ]] && sh pm enable "$p" >/dev/null; done
     sh cmd package set-home-activity "$LAUNCHER/.home.HomeActivity" >/dev/null
-    sh settings put secure enabled_accessibility_services null
     sh am start -a android.intent.action.MAIN -c android.intent.category.HOME -p "$LAUNCHER" >/dev/null
-    ok "Google TV's home is back on $S (FluidTV is still in your apps)"
+    if [[ -z "$(sh pm list packages "$LAUNCHER")" ]]; then skip "No Google TV launcher on $S: nothing to give back"
+    elif [[ -n "$(sh pm list packages -e "$LAUNCHER")" ]]; then ok "Google TV's home is back on $S (FluidTV is still in your apps)"
+    else bad "Google TV's launcher is still off on $S: restart the TV and run this again"; return 1; fi
     return 0
   fi
 
   # What the app asks for, straight from its manifest as installed.
+  home_is_fluidtv() { local _k; for _k in 1 2 3; do [[ "$(sh cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tail -n1)" == "$pkg/"* ]] && return 0; sleep 0.6; done; return 1; }
+  front_is_fluidtv() {
+    local _k top
+    for _k in 1 2 3 4 5; do
+      sleep 0.7
+      top="$(sh dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity" | head -n1)"
+      [[ "$top" == *"$pkg/"* ]] && return 0
+    done
+    return 1
+  }
   local dump req
   dump="$(sh dumpsys package "$pkg")"
   req="$(awk '/requested permissions:/{f=1;next} f && !/^ +[a-z]+\.[A-Za-z_.]+/{f=0} f{sub(/^ +/,""); sub(/[: ].*/,""); print}' <<<"$dump" | sort -u)"
   wants() { grep -qx "android.permission.$1" <<<"$req"; }
+  granted() { grep -q "$1: granted=true" <<<"$(sh dumpsys package "$pkg")"; }
 
   say "Setting FluidTV up…"
   # Special access, through appops: each only where Android has it and the app asks for it.
   if (( sdk >= 33 )); then
     sh appops set "$pkg" ACCESS_RESTRICTED_SETTINGS allow
-    check has allow appops get "$pkg" ACCESS_RESTRICTED_SETTINGS && ok "Android's \"Restricted setting\" block lifted" || bad "Restricted setting block"
+    check "Android's \"Restricted setting\" block lifted" "restart the TV and run this again" has allow appops get "$pkg" ACCESS_RESTRICTED_SETTINGS
   else skip "Restricted setting block: not needed before Android 13"; fi
 
   local svc cur new
@@ -321,16 +384,16 @@ setup_device() {
   cur="$(sh settings get secure enabled_accessibility_services)"
   if [[ "$cur" == null || -z "$cur" ]]; then new="$svc"; elif [[ "$cur" == *"$svc"* ]]; then new="$cur"; else new="$cur:$svc"; fi
   sh settings put secure enabled_accessibility_services "$new"; sh settings put secure accessibility_enabled 1
-  check has "$svc" settings get secure enabled_accessibility_services && ok "Accessibility: the Home button and phone remote" || bad "Accessibility"
+  check "Accessibility: the Home button and phone remote" "restart the TV and run this again" has "$svc" settings get secure enabled_accessibility_services
 
   sh cmd notification allow_listener "$pkg/io.github.lin8x.fluidtv.service.NotifListener"
-  check has "$pkg/" settings get secure enabled_notification_listeners && ok "Notification access" || bad "Notification access"
+  check "Notification access" "turn it on in FluidTV › Settings › System › Permissions" has "$pkg/" settings get secure enabled_notification_listeners
 
   appop() { # appop PERMISSION OP "Plain name" [min sdk]
     if ! wants "$1"; then return; fi
     if (( sdk < ${4:-0} )); then skip "$3: not on Android $ver"; return; fi
     sh appops set "$pkg" "$2" allow
-    check has allow appops get "$pkg" "$2" && ok "$3" || bad "$3"
+    check "$3" "restart the TV and run this again" has allow appops get "$pkg" "$2"
   }
   appop PACKAGE_USAGE_STATS GET_USAGE_STATS "Usage access (Continue row)"
   appop SYSTEM_ALERT_WINDOW SYSTEM_ALERT_WINDOW "Display over other apps (pop-ups)"
@@ -351,34 +414,50 @@ setup_device() {
     esac
     [[ "$shown" == *"|$(pname "$perm")"* ]] && continue
     shown+="|$(pname "$perm")"
-    if grep -q "$perm: granted=true" <<<"$(sh dumpsys package "$pkg")"; then ok "$(pname "$perm")"; else fails=$((fails + 1)); bad "$(pname "$perm")"; fi
+    check "$(pname "$perm")" "allow it in FluidTV › Settings › System › Permissions" granted "$perm"
   done
 
   # No battery optimisation, so background sync and the server link keep running.
   sh dumpsys deviceidle whitelist "+$pkg" >/dev/null
-  check has "$pkg" dumpsys deviceidle whitelist && ok "No battery optimisation" || bad "Battery optimisation exemption"
+  check "No battery optimisation" "" has "$pkg" dumpsys deviceidle whitelist
 
-  # Home: Android's own setting, where the TV lets it count.
+  # Home. With --replace: Google TV's launcher and its stand-in off, FluidTV as Android's home app.
   sh cmd package set-home-activity "$pkg/io.github.lin8x.fluidtv.MainActivity" >/dev/null
-  if (( replace )) && [[ -n "$(sh pm list packages "$LAUNCHER")" ]]; then sh pm disable-user --user 0 "$LAUNCHER" >/dev/null; fi
-  if has "$pkg" cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME; then
-    ok "FluidTV is the home app"
-  elif [[ -n "$(sh pm list packages "$LAUNCHER")" ]]; then
-    skip "Home app: Google TV keeps its own, so FluidTV takes the Home button through Accessibility (or run with --replace)"
-  else
-    check false || bad "FluidTV as the home app"
+  if (( replace )); then
+    for p in "$LAUNCHER" "$WRAITH"; do [[ -n "$(sh pm list packages "$p")" ]] && sh pm disable-user --user 0 "$p" >/dev/null; done
+    sh cmd package set-home-activity "$pkg/io.github.lin8x.fluidtv.MainActivity" >/dev/null
+    check "Android's home app is FluidTV" "run the undo command below, restart the TV, then this again" home_is_fluidtv
+  fi
+  # Then the real test: press Home and see what comes to the front.
+  sh am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n com.android.tv.settings/.MainSettings >/dev/null 2>&1 || true
+  sleep 1.5
+  sh input keyevent KEYCODE_HOME
+  if check "Home opens FluidTV (tested)" "$( (( replace )) || echo "to make it certain, run the --replace command below")" front_is_fluidtv; then :
+  elif (( ! replace )) && [[ -n "$(sh pm list packages -e "$LAUNCHER")" ]]; then
+    say "    Google TV kept Home. To make FluidTV the only Home app, paste this:"
+    say "    ${B}$(cmd "$(for_dev "$S")" --replace)${N}"
   fi
 
   sh am start -n "$pkg/io.github.lin8x.fluidtv.MainActivity" >/dev/null
+  say ""
   if (( fails )); then
-    bad "$fails item(s) above didn't stick on $S. Restart the TV (hold Power, Restart), then run this again."
+    bad "$fails of $total need attention on $S: $(IFS=,; echo "${failed_names[*]}" | sed 's/,/, /g')"
     return 1
   fi
+  ok "All $total checks passed on $S"
   return 0
 }
 
 rc=0
 for t in "${targets[@]}"; do setup_device "$t" || rc=1; done
+# Always, at the end: the full commands for the things people come back for (a flag given to bash
+# instead of the script, as in "| bash --replace", never reaches it).
+d="$(for_dev "${targets[0]}")"
+say ""
+say "Other things you can do (copy the whole line):"
+say "  Make Home always open FluidTV:   $(cmd "$d" --replace)"
+say "  Give Home back to Google TV:     $(cmd "$d" --undo)"
+(( ${#targets[@]} > 1 )) || say "  Set up every connected device:   $(cmd --all)"
 say ""
 (( rc )) && stop "Not everything worked; the lines with ✗ say what. Run this again after fixing it."
 say "${G}${B}Done. Press Home on your remote.${N}"

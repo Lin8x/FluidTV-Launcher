@@ -486,8 +486,8 @@ val ADB_STEPS = listOf(
 )
 
 /** The one command to paste on the computer, with this TV's address when we know it (it finds the TV by itself otherwise). */
-fun adbCommand(ip: String, replace: Boolean = false): String {
-    val args = listOfNotNull(ip.ifEmpty { null }, if (replace) "--replace" else null)
+fun adbCommand(ip: String, replace: Boolean = false, undo: Boolean = false): String {
+    val args = listOfNotNull(ip.ifEmpty { null }?.let { "--ip $it" }, if (replace) "--replace" else null, if (undo) "--undo" else null)
     return "curl -fsSL https://raw.githubusercontent.com/Lin8x/FluidTV-Launcher/main/scripts/adb-setup.sh | bash" + if (args.isEmpty()) "" else " -s -- " + args.joinToString(" ")
 }
 

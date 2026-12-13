@@ -120,24 +120,52 @@ line each:
 - usage access, display over other apps, install unknown apps, all files access
 - every runtime permission: media, nearby devices (Bluetooth), notifications, microphone…
 - no battery optimisation
-- FluidTV as the home app where the TV allows it (Google TV doesn't: use `--replace`)
+- FluidTV as the home app where the TV allows it. Google TV doesn't: the script then prints the
+  command that makes FluidTV the only home app, filled in for your TV, like
+  `curl -fsSL https://raw.githubusercontent.com/Lin8x/FluidTV-Launcher/main/scripts/adb-setup.sh | bash -s -- --ip 192.168.1.50 --replace`
 
 Anything this Android version doesn't have is skipped, with a line saying so. It ends with
 **Done. Press Home on your remote.** `./scripts/grant-permissions.sh` is the same script.
 
 ## Options
 
-Add these at the end of the `| bash` line as `| bash -s -- <options>`:
+Add options after `| bash -s --` (not after `| bash` alone: then bash takes them, not the script).
+Copy whole lines:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Lin8x/FluidTV-Launcher/main/scripts/adb-setup.sh | bash -s -- --ip 192.168.1.50
+```
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Lin8x/FluidTV-Launcher/main/scripts/adb-setup.sh | bash -s -- --ip 192.168.1.50 --replace
+```
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Lin8x/FluidTV-Launcher/main/scripts/adb-setup.sh | bash -s -- --ip 192.168.1.50 --undo
+```
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Lin8x/FluidTV-Launcher/main/scripts/adb-setup.sh | bash -s -- --all
+```
 
 | Option | What it does |
 | --- | --- |
-| `192.168.1.50` or `--ip 192.168.1.50` | Connect to this TV and set it up |
+| `--ip 192.168.1.50` | Connect to this TV and set it up |
 | `--serial NAME` | A device that's already connected, by its `adb devices` name |
 | `--all` | Every connected device, one after the other |
-| `--yes` | Don't ask: install the newest release where FluidTV is missing |
 | `--replace` | Also make Home always open FluidTV (turns Google TV's own home screen off) |
 | `--undo` | Give Home back to Google TV |
 | `--install FluidTV.apk` | Install or update FluidTV from a file first |
+| `--yes` | Don't ask: install the newest release where FluidTV is missing |
+
+The first line shows the script's version, like `FluidTV ADB setup (2026-12-13.2)`. Just after a
+change GitHub can serve the old copy for up to 5 minutes; if the version looks old, wait and paste
+the line again. From 0.2.6 the script is also attached to each release, at
+`https://github.com/Lin8x/FluidTV-Launcher/releases/latest/download/adb-setup.sh`.
+
+Every run ends with these commands filled in for the TV it just set up, so you can copy them from
+there. From a clone of this repository it's `./scripts/adb-setup.sh --ip 192.168.1.50 --replace`
+and so on.
 
 If FluidTV isn't on the TV yet, the script offers to download the newest release for your TV,
 checks it against the release's checksums and installs it.
