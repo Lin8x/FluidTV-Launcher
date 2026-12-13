@@ -5,7 +5,7 @@
   "status": "approved",
   "approved": "2026-12-06",
   "version": "0.2.3 + v7.4",
-  "commit": "204db1e",
+  "commit": "85a96d3",
   "sources": [
     "app/src/main/java/io/github/lin8x/fluidtv/ui/Home.kt",
     "app/src/main/java/io/github/lin8x/fluidtv/ui/Tiles.kt",
@@ -33,7 +33,8 @@
     "2026-12-12: setup step 3 shows the ADB guide (mockup updated in the artifact), Gaming PC address row. Commit moved to 12b521e.",
     "2026-12-13: setup's ADB step (Set up ADB now / ADB is set up), from the updated artifact. Commit moved to d50230b.",
     "2026-12-13: adb commands shown in the app name the TV (-s <IP>:5555); text only. Commit moved to 2c1f933.",
-    "2026-12-13: the ADB home screen shows the full undo command; text only. Commit moved to 204db1e."
+    "2026-12-13: the ADB home screen shows the full undo command; text only. Commit moved to 204db1e.",
+    "2026-12-13: ADB screen adds 'If FluidTV freezes or misbehaves' (restart, update, undo lines). Commit moved to 85a96d3."
   ],
   "versions": [
     {
