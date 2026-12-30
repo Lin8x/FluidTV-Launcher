@@ -19,19 +19,21 @@ A fast, private home screen for Android TV and Google TV, made for low-RAM boxes
 <br>
 
 <p align="center">
-  <img src="docs/images/screen-home.png" width="900" alt="The FluidTV home screen: a top bar with profile, Bluetooth, weather, notifications and clock; a large preview of the selected app, Jellyfin, with its progress; then a Favourites row and a Continue row of colourful app tiles. Sample data from the design mockup.">
+  <img src="docs/images/card-1.webp" width="32%" alt="Your TV, without the ads. Turn it on and see your own apps.">
+  <img src="docs/images/card-2.webp" width="32%" alt="Everyone gets their own screen. A profile each, with a PIN if you like.">
+  <img src="docs/images/card-3.webp" width="32%" alt="Change all of it. Rows, tiles, backgrounds and the app that opens first.">
+  <br><sub>From the design mockup, with sample data.</sub>
 </p>
 
-**Contents:** [Overview](#overview) · [Features](#features) · [Installation](#installation) ([Android TV and Google TV](#android) · [Docker](#docker-and-self-hosting)) · [Updating and uninstalling](#updating-and-uninstalling) · [Verifying downloads](#verifying-downloads) · [Sync](#sync) · [Backups](#backups) · [Encryption and privacy](#encryption-and-privacy) · [Building from source](#building-from-source) · [Documentation](#documentation) · [Contributing](#contributing) · [Security](#security) · [License](#license)
+**Contents:** [Overview](#overview) · [Features](#features) · [Installation](#installation) ([Android TV and Google TV](#android) · [Docker](#docker-and-self-hosting)) · [Updating and uninstalling](#updating-and-uninstalling) · [Verifying downloads](#verifying-downloads) · [Sync](#sync) · [Backups](#backups) · [Encryption and privacy](#encryption-and-privacy) · [Why I made this](#why-i-made-this) · [Building from source](#building-from-source) · [Documentation](#documentation) · [Contributing](#contributing) · [Security](#security) · [License](#license)
 
 <br>
 
 # Overview
 
-The home screen that came with your TV box is an ad board. It fills the screen with "recommended"
-shows, slows down cheap boxes, and is built around tracking what you watch.
+You sit down, turn on the TV, and the first thing you see is an ad for a show you've never heard of. Your own apps are a row further down. You paid for the box, but its home screen works for somebody else: it's full of "recommended" shows, and on a cheap box all of that makes it slow.
 
-FluidTV replaces it with one that's only yours:
+FluidTV replaces it with a home screen that has your apps on it, and opens fast:
 
 - **Your apps, nothing else.** No sponsored rows, no autoplaying trailers, no account to sign in to.
 - **Fast on cheap boxes.** Built for 1–2 GB boxes like the onn 4K. The release APK is about 4 MB.
@@ -42,6 +44,10 @@ FluidTV replaces it with one that's only yours:
   profile, a PIN lock and a decoy home.
 - **Private by design.** No ads, analytics or Google Play Services. Backups and sync are encrypted
   on the TV before they leave it, and Tor is one switch away through Orbot.
+
+<p align="center">
+  <img src="docs/images/screen-home.png" width="900" alt="The FluidTV home screen: a top bar with profile, Bluetooth, weather, notifications and clock; a large preview of the selected app, Jellyfin, with its progress; then a Favourites row and a Continue row of colourful app tiles. Sample data from the design mockup.">
+</p>
 
 An optional **FluidTV server** (Docker) keeps encrypted backups, syncs several TVs, and shares files
 with your PC.
@@ -335,6 +341,22 @@ and backups from older versions always open.
   or a file, and only if you ask. **Offline mode** turns off everything that leaves your home network.
 
 [Everything that leaves your TV, and when →](docs/privacy.md)
+
+<br>
+
+# Why I made this
+
+You pay for the TV box, you turn it on, and it shows you an ad. I wanted a TV that opens on your own apps.
+
+In 2022 a man told Tim Cook that he couldn't send his mum certain videos, because he had an iPhone and she didn't, and asked if Apple would fix it. Cook's answer was ["Buy your mom an iPhone."](https://www.npr.org/2022/09/08/1121756012/iphone-android-text-message-green-blue-tim-cook) Apple had already talked about this in private. Years before, one of its executives [wrote in an email](https://www.theverge.com/2021/4/9/22375128/apple-imessage-android-eddy-cue-emails-epic-deposition) that putting iMessage on Android would make it easier for iPhone families to give their kids Android phones. The green bubble was a decision, and it sells iPhones.
+
+Samsung does its own version of this. It ran ads making fun of Apple for taking away the headphone jack, and when it took away its own, it [quietly took the ads down](https://appleinsider.com/articles/19/08/08/samsung-removes-ads-mocking-apple-after-removing-headphone-jack).
+
+After a while you see it everywhere. Your phone or your app won't do some ordinary thing, and you assume it must be hard. Usually it isn't. Somebody worked out that they'd make more money if you couldn't. That bothers me, because tech is the one place where a person with an idea can make almost anything, and most people only ever get to see the fences. You should have some of that freedom too.
+
+So I want there to be free, open source versions of the apps we use every day. They should be safe, with all the code out in the open so anyone can check it. You should be able to back them up, and they should feel good enough that you'd put them on your mum's phone. I build them with AI because that's the quickest way for me to get an app to that point, keep it free, and still add the things people ask for. If something is missing or broken, [tell me](https://github.com/Lin8x/FluidTV-Launcher/issues).
+
+If you'd like to help me keep going, you can [support me on PayPal](https://paypal.me/parprogrammer) (@parprogrammer). The apps stay free either way.
 
 <br>
 
