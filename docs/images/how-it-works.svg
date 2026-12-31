@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="450" viewBox="0 0 720 450" role="img" aria-label="A TV screen full of ads. The ads fall away and rows of your own apps pop up in their place.">
+<defs><filter id="sh" x="-20%" y="-30%" width="140%" height="170%"><feDropShadow dx="0" dy="5" stdDeviation="7" flood-color="#000" flood-opacity=".13"/></filter>
+<style>text{font-family:-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif}.c{transform-box:fill-box;transform-origin:center}
+.a1{animation:a1 9s ease-in-out infinite;}@keyframes a1{0%{opacity:0}3%,18%{opacity:1;transform:none}23%,100%{opacity:0;transform:translateY(90px) rotate(9deg)}}
+.a2{animation:a2 9s ease-in-out infinite;}@keyframes a2{0%{opacity:0}3%,21%{opacity:1;transform:none}26%,100%{opacity:0;transform:translateY(90px) rotate(-9deg)}}
+.a3{animation:a3 9s ease-in-out infinite;}@keyframes a3{0%{opacity:0}3%,24%{opacity:1;transform:none}29%,100%{opacity:0;transform:translateY(90px) rotate(9deg)}}
+.a4{animation:a4 9s ease-in-out infinite;}@keyframes a4{0%{opacity:0}3%,27%{opacity:1;transform:none}32%,100%{opacity:0;transform:translateY(90px) rotate(-9deg)}}
+.a5{animation:a5 9s ease-in-out infinite;}@keyframes a5{0%{opacity:0}3%,30%{opacity:1;transform:none}35%,100%{opacity:0;transform:translateY(90px) rotate(9deg)}}
+.a6{animation:a6 9s ease-out infinite;}@keyframes a6{0%,40%{opacity:0;transform:translateY(10px)}44%,94%{opacity:1;transform:none}98%,100%{opacity:0;transform:none}}
+.a7{animation:a7 9s ease-out infinite;}@keyframes a7{0%,42%{opacity:0;transform:scale(.4)}45%,94%{opacity:1;transform:none}98%,100%{opacity:0;transform:none}}
+.a8{animation:a8 9s ease-out infinite;}@keyframes a8{0%,46%{opacity:0;transform:scale(.4)}49%,94%{opacity:1;transform:none}98%,100%{opacity:0;transform:none}}
+.a9{animation:a9 9s ease-out infinite;}@keyframes a9{0%,50%{opacity:0;transform:scale(.4)}53%,94%{opacity:1;transform:none}98%,100%{opacity:0;transform:none}}
+.a10{animation:a10 9s ease-out infinite;}@keyframes a10{0%,54%{opacity:0;transform:scale(.4)}57%,94%{opacity:1;transform:none}98%,100%{opacity:0;transform:none}}
+.a11{animation:a11 9s ease-out infinite;}@keyframes a11{0%,58%{opacity:0;transform:scale(.4)}61%,94%{opacity:1;transform:none}98%,100%{opacity:0;transform:none}}
+.a12{animation:a12 9s ease-out infinite;}@keyframes a12{0%,62%{opacity:0;transform:scale(.4)}65%,94%{opacity:1;transform:none}98%,100%{opacity:0;transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}.a1{opacity:0!important}.a2{opacity:0!important}.a3{opacity:0!important}.a4{opacity:0!important}.a5{opacity:0!important}}</style></defs>
+<rect width="720" height="450" rx="32" fill="#f2f4f8"/>
+<text x="360" y="62" fill="#141820" font-size="35" font-weight="800" text-anchor="middle">Your TV should open on your apps</text>
+<text x="360" y="98" fill="#5b6070" font-size="22" text-anchor="middle">The ads leave. Your things move in.</text>
+<rect x="120" y="124" width="480" height="282" rx="20" fill="#22262f" filter="url(#sh)"/>
+<rect x="132" y="136" width="456" height="258" rx="11" fill="#1a1440" />
+<path d="M270 420H450" fill="none" stroke="#8a909e" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+<g class="a1 c"><rect x="148" y="152" width="270" height="130" rx="10" fill="#d9480f" /><text x="283.0" y="226.0" fill="#fff" font-size="32" font-weight="800" text-anchor="middle">WATCH THIS!</text></g>
+<g class="a2 c"><rect x="430" y="152" width="142" height="130" rx="10" fill="#c2255c" /><text x="501.0" y="226.0" fill="#fff" font-size="26" font-weight="800" text-anchor="middle">AD</text></g>
+<g class="a3 c"><rect x="148" y="294" width="134" height="84" rx="10" fill="#e67700" /><text x="215.0" y="345.0" fill="#fff" font-size="26" font-weight="800" text-anchor="middle">BUY</text></g>
+<g class="a4 c"><rect x="294" y="294" width="134" height="84" rx="10" fill="#5f3dc4" /><text x="361.0" y="345.0" fill="#fff" font-size="26" font-weight="800" text-anchor="middle">AD</text></g>
+<g class="a5 c"><rect x="440" y="294" width="132" height="84" rx="10" fill="#2b8a3e" /><text x="506.0" y="345.0" fill="#fff" font-size="26" font-weight="800" text-anchor="middle">NEW!</text></g>
+<g class="a6"><text x="156" y="184" fill="#fff" font-size="27" font-weight="800" text-anchor="start">Good evening</text></g>
+<g class="a7 c"><rect x="156" y="204" width="126" height="74" rx="12" fill="#845ef7" /><text x="219" y="249" fill="#fff" font-size="21" font-weight="700" text-anchor="middle">Movies</text></g>
+<g class="a8 c"><rect x="296" y="204" width="126" height="74" rx="12" fill="#f06595" /><text x="359" y="249" fill="#fff" font-size="21" font-weight="700" text-anchor="middle">Music</text></g>
+<g class="a9 c"><rect x="436" y="204" width="126" height="74" rx="12" fill="#22b8cf" /><text x="499" y="249" fill="#fff" font-size="21" font-weight="700" text-anchor="middle">Photos</text></g>
+<g class="a10 c"><rect x="156" y="292" width="126" height="74" rx="12" fill="#51cf66" /><text x="219" y="337" fill="#fff" font-size="21" font-weight="700" text-anchor="middle">Games</text></g>
+<g class="a11 c"><rect x="296" y="292" width="126" height="74" rx="12" fill="#339af0" /><text x="359" y="337" fill="#fff" font-size="21" font-weight="700" text-anchor="middle">Files</text></g>
+<g class="a12 c"><rect x="436" y="292" width="126" height="74" rx="12" fill="#ff922b" /><text x="499" y="337" fill="#fff" font-size="21" font-weight="700" text-anchor="middle">Web</text></g>
+</svg>

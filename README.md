@@ -31,19 +31,10 @@ A fast, private home screen for Android TV and Google TV, made for low-RAM boxes
 
 # Overview
 
+
 You sit down, turn on the TV, and the first thing you see is an ad for a show you've never heard of. Your own apps are a row further down. You paid for the box, but its home screen works for somebody else: it's full of "recommended" shows, and on a cheap box all of that makes it slow.
 
-FluidTV replaces it with a home screen that has your apps on it, and opens fast:
-
-- **Your apps, nothing else.** No sponsored rows, no autoplaying trailers, no account to sign in to.
-- **Fast on cheap boxes.** Built for 1–2 GB boxes like the onn 4K. The release APK is about 4 MB.
-  Lite mode turns itself on for boxes with about 1 GB of memory.
-- **Make it look like you.** Four layouts, 14 presets, tiles, wallpapers and widgets you can change
-  down to the shadow.
-- **Profiles for everyone** with their own picture, layout and look, plus a Kids profile, a Guest
-  profile, a PIN lock and a decoy home.
-- **Private by design.** No ads, analytics or Google Play Services. Backups and sync are encrypted
-  on the TV before they leave it, and Tor is one switch away through Orbot.
+FluidTV replaces it with a home screen that has your apps on it, and opens fast.
 
 <p align="center">
   <img src="docs/images/screen-home.png" width="900" alt="The FluidTV home screen: a top bar with profile, Bluetooth, weather, notifications and clock; a large preview of the selected app, Jellyfin, with its progress; then a Favourites row and a Continue row of colourful app tiles. Sample data from the design mockup.">
@@ -56,14 +47,43 @@ with your PC.
 
 # Features
 
+
 <p align="center">
-  <img src="docs/images/screen-settings.png" width="49%" alt="Settings opened over the home screen: search, Appearance, Home screen, Profiles, Notifications and phone, Privacy and security, System. Sample data from the design mockup.">
-  <img src="docs/images/screen-avatars.png" width="49%" alt="Picture for Me: tabs This TV, Phone, USB drive and Avatars, with eight built-in animal avatars: Fox, Bear, Frog, Owl, Bunny, Lion, Robot and Alien. Built into FluidTV, nothing to download.">
+  <img src="docs/images/how-it-works.svg" width="600" alt="A TV screen full of ads. The ads fall away and rows of your own apps pop up in their place.">
 </p>
-<p align="center">
-  <img src="docs/images/screen-network.png" width="49%" alt="The Network screen: live traffic graph, data used today with 214 trackers blocked, the TV's address and connection, and the Secure connection switch. Sample data from the design mockup.">
-  <img src="docs/images/screen-profiles.png" width="49%" alt="Who's watching?: three profiles, Me with a frog avatar, Kids and Guest, and the hint to press Menu on a profile to change its picture.">
-</p>
+
+<table>
+<tr>
+<td width="50%" valign="top"><h3>🏠 See only your apps</h3>No ads and no pushed shows.</td>
+<td width="50%" valign="top"><h3>⚡ Fast on cheap boxes</h3>The whole app is about 4 MB.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><h3>👪 A profile for everyone</h3>One for kids and one for guests too.</td>
+<td width="50%" valign="top"><h3>🎨 Make it look good</h3>14 looks, or build your own.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><h3>📱 Use your phone as the remote</h3>Scan a code and type with ease.</td>
+<td width="50%" valign="top"><h3>🌤️ See more at a glance</h3>Clock, weather, music and more.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><h3>🔒 Lock your profile</h3>With a PIN or a password.</td>
+<td width="50%" valign="top"><h3>💾 Keep your setup safe</h3>Locked backups to your own server.</td>
+</tr>
+</table>
+
+<details>
+<summary><b>See every feature</b></summary>
+<br>
+
+- **Your apps, nothing else.** No sponsored rows, no autoplaying trailers, no account to sign in to.
+- **Fast on cheap boxes.** Built for 1–2 GB boxes like the onn 4K. The release APK is about 4 MB.
+  Lite mode turns itself on for boxes with about 1 GB of memory.
+- **Make it look like you.** Four layouts, 14 presets, tiles, wallpapers and widgets you can change
+  down to the shadow.
+- **Profiles for everyone** with their own picture, layout and look, plus a Kids profile, a Guest
+  profile, a PIN lock and a decoy home.
+- **Private by design.** No ads, analytics or Google Play Services. Backups and sync are encrypted
+  on the TV before they leave it, and Tor is one switch away through Orbot.
 
 - **Home screen:** four layouts (Fluid, X, P, S), your real apps with TV banners, favourites and
   categories you arrange, smart rows (Recently used, Most used, Games), and a tile menu on Menu or a
@@ -89,6 +109,18 @@ with your PC.
 - **Nothing selected:** Left past the first tile clears the focus and shows a greeting over your
   wallpaper; Right picks something again.
 - **Backups, sync and encryption:** see below.
+
+</details>
+
+<p align="center">
+  <img src="docs/images/screen-settings.png" width="49%" alt="Settings opened over the home screen: search, Appearance, Home screen, Profiles, Notifications and phone, Privacy and security, System. Sample data from the design mockup.">
+  <img src="docs/images/screen-avatars.png" width="49%" alt="Picture for Me: tabs This TV, Phone, USB drive and Avatars, with eight built-in animal avatars: Fox, Bear, Frog, Owl, Bunny, Lion, Robot and Alien. Built into FluidTV, nothing to download.">
+</p>
+
+<p align="center">
+  <img src="docs/images/screen-network.png" width="49%" alt="The Network screen: live traffic graph, data used today with 214 trackers blocked, the TV's address and connection, and the Secure connection switch. Sample data from the design mockup.">
+  <img src="docs/images/screen-profiles.png" width="49%" alt="Who's watching?: three profiles, Me with a frog avatar, Kids and Guest, and the hint to press Menu on a profile to change its picture.">
+</p>
 
 [Every feature →](docs/features.md)
 
