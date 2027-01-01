@@ -155,7 +155,7 @@ fun defD(): JsonObject = jo(
     "btShow" to "Count and low battery", "pinType" to "PIN", "recAudio" to "TV sound", "recQ" to "1080p",
     "recShort" to "Hold Menu for 2 seconds", "recCount" to 1, "ob" to emptyMap<String, Int>(),
     "stRoot" to STORAGE_ROOT_DEFAULT, "stTree" to null,
-    "stDir" to jo("fromPc" to "From PC", "toPc" to "To PC", "phone" to "From phone", "shots" to "Screenshots", "backups" to "Backups"),
+    "stDir" to jo("fromPc" to "From PC", "toPc" to "To PC", "phone" to "From phone", "shots" to "Screenshots", "backups" to "Backups", "downloads" to "Downloads"),
     "webDays" to "7 days", "offline" to 0, "wxSrc" to "Open-Meteo", "loc" to "", "lat" to null, "lon" to null,
     "showPicker" to 1, "defProf" to "me",
     "pinHash" to "", "pinSalt" to "", "pinLen" to 0, "decoy" to 0, "decoyHash" to "", "decoyLen" to 0,

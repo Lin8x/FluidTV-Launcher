@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.core.content.FileProvider
+import io.github.lin8x.fluidtv.data.l
 import io.github.lin8x.fluidtv.data.s
 import io.github.lin8x.fluidtv.feature.Files
 import io.github.lin8x.fluidtv.feature.requestPerm
@@ -71,6 +72,10 @@ class FilesState {
     var sort by mutableStateOf("Name")
     var view by mutableStateOf("Grid")
     var gen by mutableStateOf(0)
+    /** The file to focus when the folder opens (Show in Files from the browser's downloads). */
+    var pick by mutableStateOf<File?>(null)
+    /** Files in Downloads changed after this get the "New" badge (when you last looked before now). */
+    var newSince by mutableStateOf(Long.MAX_VALUE)
 }
 
 fun Ctl.fs(): FilesState = filesState
@@ -79,7 +84,7 @@ fun Ctl.fs(): FilesState = filesState
 fun Ctl.places(): List<Triple<String, File, String>> {
     val root = Files.root(this)
     val out = mutableListOf(Triple("All files", root, "home"))
-    listOf("fromPc" to "folder", "toPc" to "folder", "phone" to "phone", "shots" to "image", "backups" to "shield").forEach { (id, g) ->
+    listOf("fromPc" to "folder", "toPc" to "folder", "downloads" to "updown", "phone" to "phone", "shots" to "image", "backups" to "shield").forEach { (id, g) ->
         out += Triple(D("stDir.$id").s(id), Files.dir(this, id), g)
     }
     val sm = ctx.getSystemService(StorageManager::class.java)
@@ -102,10 +107,14 @@ fun FilesScreen() {
             if (n > 0) { st.gen++; ctl.toast("$n files synced with your PC") }
         }
     }
+    val dlDir = Files.dir(ctl, "downloads")
+    androidx.compose.runtime.LaunchedEffect(dir) {
+        if (dir == dlDir) { st.newSince = ctl.D("dlSeen").l(0); ctl.set("D.dlSeen", System.currentTimeMillis()) }
+    }
     val canRead = root.exists() || root.mkdirs()
     val items = remember(dir, st.sort, st.gen) {
         if (dir == root) ctl.places()   // makes sure the place folders exist before listing
-        val l = dir.listFiles()?.filter { !it.name.startsWith(".") }.orEmpty()
+        val l = dir.listFiles()?.filter { !it.name.startsWith(".") && !it.name.endsWith(".part") }.orEmpty()
         val by: Comparator<File> = when (st.sort) {
             "Newest" -> compareByDescending { it.lastModified() }; "Size" -> compareByDescending { fBytes(it) }
             "Type" -> compareBy<File> { kindOf(it) }.thenBy { it.name.lowercase() }; else -> compareBy { it.name.lowercase() }
@@ -119,8 +128,8 @@ fun FilesScreen() {
         // places
         LazyColumn(Modifier.padding(start = 40.u, top = 130.u).width(280.u).fillMaxHeight().focusGroup(), contentPadding = PaddingValues(bottom = 120.u)) {
             itemsIndexed(ctl.places()) { k, (n, f, g) ->
-                SRow("fp$k", n, glyph = g, def = false, onClick = { st.path = if (f == root) listOf(root) else listOf(root, f); st.sel = null; st.gen++ },
-                    right = { T("${f.list()?.count { !it.startsWith(".") } ?: 0}", 14, 600, LocalFg.current.copy(alpha = .7f)) })
+                SRow("fp$k", n, glyph = g, def = false, onClick = { st.path = if (f == root) listOf(root) else listOf(root, f); st.sel = null; st.pick = null; st.gen++ },
+                    right = { T("${f.list()?.count { !it.startsWith(".") && !it.endsWith(".part") } ?: 0}", 14, 600, LocalFg.current.copy(alpha = .7f)) })
             }
             item {
                 val sf = runCatching { StatFs(root.path) }.getOrNull()
@@ -173,10 +182,10 @@ fun FilesScreen() {
             } else if (st.view == "Grid") {
                 LazyVerticalGrid(GridCells.Adaptive(190.u), Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 24.u, end = 52.u, bottom = 120.u),
                     horizontalArrangement = Arrangement.spacedBy(18.u), verticalArrangement = Arrangement.spacedBy(22.u)) {
-                    itemsIndexed(items, key = { _, f -> f.path }) { k, f -> FileCard(f, k == 0) }
+                    itemsIndexed(items, key = { _, f -> f.path }) { k, f -> FileCard(f, if (st.pick != null && st.pick in items) f == st.pick else k == 0) }
                 }
             } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 20.u, end = 52.u, bottom = 120.u)) {
-                itemsIndexed(items, key = { _, f -> f.path }) { k, f -> FileRow(f, k == 0) }
+                itemsIndexed(items, key = { _, f -> f.path }) { k, f -> FileRow(f, if (st.pick != null && st.pick in items) f == st.pick else k == 0) }
             }
         }
         Hint("OK" to if (st.sel != null) "select" else "open", "Menu" to "copy, move, rename, delete", "Back" to if (st.sel != null) "stop selecting" else if (st.path.size > 1) "up a folder" else "home",
@@ -195,7 +204,7 @@ private fun filesBack(ctl: Ctl): Boolean {
     if (ctl.scr != "shared") return false
     val st = ctl.fs()
     if (st.sel != null) { st.sel = null; return true }
-    if (st.path.size > 1) { st.path = st.path.dropLast(1); return true }
+    if (st.path.size > 1) { st.path = st.path.dropLast(1); st.pick = null; return true }
     if (st.clip != null) { st.clip = null; return true }
     return false
 }
@@ -250,6 +259,8 @@ private fun FileThumb(f: File, w: Int, h: Int) {
         if (kindOf(f) == "image" && f.length() < 30_000_000) UserImage(f.absolutePath, Modifier.fillMaxSize())
         else Glyph(k[0] as String, Modifier.size((minOf(w, h) * .4f).u), Color.White)
         st.sel?.let { s -> Box(Modifier.align(Alignment.TopEnd).padding(8.u).size(26.u).clip(CircleShape).background(if (f in s) LocalLook.current.acc else Color(0x66000000)), contentAlignment = Alignment.Center) { if (f in s) T("✓", 15, 800, Color.Black) } }
+        if (f.isFile && f.lastModified() > st.newSince && f.parentFile == Files.dir(LocalCtl.current, "downloads"))
+            T("New", 12, 800, Color.Black, Modifier.align(Alignment.TopStart).padding(8.u).clip(RoundedCornerShape(8.u)).background(LocalLook.current.acc).padding(horizontal = 8.u, vertical = 2.u))
         if (st.clip?.first == "cut" && f in st.clip!!.second) T("Moving", 13, 800, Color.White, Modifier.align(Alignment.BottomStart).padding(8.u))
     }
 }

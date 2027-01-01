@@ -62,6 +62,8 @@ fun LayerView(l: Layer) {
         "finfo" -> FileInfo(l)
         "brmenu" -> BrowserMenu()
         "brtabs" -> BrowserTabs()
+        "brdl" -> DownloadsPanel()
+        "dlmenu" -> DownloadMenu(l)
         "bkplaces" -> BkPlaces(l)
         "bkadd" -> BkAdd()
         "bkedit" -> BkEdit(l)

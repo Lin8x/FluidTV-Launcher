@@ -70,6 +70,7 @@ import io.github.lin8x.fluidtv.data.obj
 import io.github.lin8x.fluidtv.data.s
 import kotlinx.serialization.json.JsonArray
 import java.io.ByteArrayInputStream
+import kotlinx.coroutines.launch
 
 /** Common ad and tracker domains, matched by suffix. Small on purpose: it runs on 1 GB boxes. */
 private val BLOCK = setOf(
@@ -121,6 +122,12 @@ class BrowserState {
     val barRects = mutableMapOf<String, Rect>()
     val barActions = mutableMapOf<String, () -> Unit>()
     var okDownAt = 0L; var holdFired = false; var lastMove = 0L; var speed = 1f
+    /** Page loading, 0-100 (the bar under the top edge). */
+    var progress by mutableIntStateOf(100)
+    /** When a link was pressed (for the debug timing log). */
+    var tapAt = 0L
+    /** One-time keys for pages handing FluidTV the bytes of a blob: download. */
+    val blobKeys = mutableSetOf<String>()
     /** Scroll and focus to put back once a tab's page has loaded again. */
     var restore: BrowserTab? = null
 
@@ -132,38 +139,53 @@ var ps=[].slice.call(a.querySelectorAll('h1,h2,h3,p,li,blockquote')).map(functio
 return '<html><head><meta name=viewport content="width=device-width"><style>body{font:26px/1.6 sans-serif;max-width:900px;margin:40px auto;background:#101318;color:#eef1f8;padding:0 30px}h1,h2,h3{line-height:1.2}</style></head><body><h1>'+t+'</h1>'+ps+'</body></html>'})()"""
 
 /**
- * Link mode, inside the page: lists what can be focused (links, buttons, text boxes…) with their
- * boxes, draws the accent ring, scrolls, clicks and types. Where to move is decided in Kotlin
- * (BrowserNav), so it's tested. Installed once per page; every call checks it's there.
+ * Link mode, inside the page: keeps the list of what can be focused (links, buttons, text boxes…),
+ * draws the accent ring, scrolls, clicks and types. Where to move is decided in Kotlin (BrowserNav),
+ * so it's tested. Installed once per page; every call checks it's there.
+ *
+ * Kept cheap for 1-2 GB boxes: the element list is cached and only rebuilt after the page changes
+ * (a MutationObserver just marks it stale), only elements within a screen or so of the view are
+ * measured and sent, and visibility uses checkVisibility() instead of getComputedStyle() on every
+ * element. OK clicks the focused element directly, without a scan.
  */
-private const val NAV_JS = """window.__ftv=window.__ftv||(function(){var els=[],cur=-1,ring=null,acc='#5ef1ff';
+private const val NAV_JS = """window.__ftv=window.__ftv||(function(){var els=[],cur=null,dirty=true,ring=null,acc='#5ef1ff',
+SEL='a[href],button,input:not([type=hidden]),textarea,select,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=checkbox],[tabindex]:not([tabindex="-1"]),[onclick],[contenteditable=true]';
+try{new MutationObserver(function(){dirty=true}).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','disabled','href','tabindex']})}catch(x){}
 function bx(e){var rs=e.getClientRects();return rs.length>1?rs[0]:e.getBoundingClientRect()}
-function vis(e){var r=e.getBoundingClientRect();if(r.width<2||r.height<2)return false;var s=getComputedStyle(e);return s.visibility!='hidden'&&s.display!='none'&&s.opacity!='0'}
-function scan(){var c=els[cur];els=[].slice.call(document.querySelectorAll('a[href],button,input:not([type=hidden]),textarea,select,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=checkbox],[tabindex]:not([tabindex="-1"]),[onclick],[contenteditable=true]')).filter(vis);cur=c?els.indexOf(c):-1;
-return JSON.stringify({w:innerWidth,h:innerHeight,sy:scrollY,cur:cur,b:els.map(function(e){var r=bx(e);return [r.left,r.top,r.width,r.height]})})}
+function ok(e){if(e.checkVisibility)return e.checkVisibility({visibilityProperty:true,opacityProperty:true});return e.offsetParent!==null}
+function list(){if(dirty||(cur&&!document.contains(cur))){els=[].slice.call(document.querySelectorAll(SEL));dirty=false}return els}
+function scan(){var E=list(),H=innerHeight,out=[];for(var i=0;i<E.length;i++){var e=E[i],r=bx(e);if(r.width<2||r.height<2||r.bottom<-H||r.top>2*H||!ok(e))continue;out.push([i,r.left,r.top,r.width,r.height])}
+return JSON.stringify({w:innerWidth,h:H,sy:scrollY,cur:cur?E.indexOf(cur):-1,b:out})}
 function place(){if(!ring){ring=document.createElement('div');ring.style.cssText='position:fixed;pointer-events:none;z-index:2147483647;border:4px solid '+acc+';border-radius:8px;box-shadow:0 0 0 8px '+acc+'44;transition:left .12s,top .12s,width .12s,height .12s';document.documentElement.appendChild(ring)}
-var e=els[cur];if(!e||!document.contains(e)){ring.style.display='none';return}var r=bx(e);ring.style.display='block';ring.style.left=(r.left-6)+'px';ring.style.top=(r.top-6)+'px';ring.style.width=(r.width+12)+'px';ring.style.height=(r.height+12)+'px'}
+if(!cur||!document.contains(cur)){ring.style.display='none';return}var r=bx(cur);ring.style.display='block';ring.style.left=(r.left-6)+'px';ring.style.top=(r.top-6)+'px';ring.style.width=(r.width+12)+'px';ring.style.height=(r.height+12)+'px'}
 addEventListener('scroll',place,{passive:true});addEventListener('resize',place);
+function isInput(e){var t=(e.tagName||'').toLowerCase(),y=(e.type||'').toLowerCase();return t=='textarea'||e.isContentEditable||(t=='input'&&['text','search','email','url','tel','password','number',''].indexOf(y)>=0)}
 return{scan:scan,
-focus:function(i){cur=i;var e=els[i];if(e){var r=e.getBoundingClientRect();if(r.top<70||r.bottom>innerHeight-70)e.scrollIntoView({block:'center'});try{e.focus({preventScroll:true})}catch(x){}}place();return cur},
+focus:function(i){var e=list()[i];if(!e)return -1;cur=e;var r=e.getBoundingClientRect();if(r.top<70||r.bottom>innerHeight-70)e.scrollIntoView({block:'center'});try{e.focus({preventScroll:true})}catch(x){}place();return i},
+step:function(d){var E=list(),i=cur?E.indexOf(cur):-1;for(var k=0;k<E.length;k++){i=(i+d+E.length)%E.length;var r=E[i].getBoundingClientRect();if(r.width>=2&&r.height>=2&&ok(E[i]))return this.focus(i)}return -1},
 hide:function(){if(ring)ring.style.display='none'},show:place,
-click:function(i){var e=els[i];if(!e)return '{}';var t=(e.tagName||'').toLowerCase(),y=(e.type||'').toLowerCase();
-if(t=='textarea'||e.isContentEditable||(t=='input'&&['text','search','email','url','tel','password','number',''].indexOf(y)>=0))return JSON.stringify({input:true,v:e.value||'',pw:y=='password',ph:e.placeholder||e.getAttribute('aria-label')||''});
+has:function(){return !!(cur&&document.contains(cur))},
+click:function(){var e=cur;if(!e||!document.contains(e))return '{"none":true}';
+if(isInput(e))return JSON.stringify({input:true,v:e.value||'',pw:(e.type||'')=='password',ph:e.placeholder||e.getAttribute('aria-label')||''});
 e.click();return '{}'},
-type:function(i,v,go){var e=els[i];if(!e)return;e.focus();var d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),'value');if(d&&d.set)d.set.call(e,v);else e.value=v;
+type:function(v,go){var e=cur;if(!e)return;e.focus();var d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),'value');if(d&&d.set)d.set.call(e,v);else e.value=v;
 e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));
 if(go){var k={key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true};e.dispatchEvent(new KeyboardEvent('keydown',k));e.dispatchEvent(new KeyboardEvent('keypress',k));e.dispatchEvent(new KeyboardEvent('keyup',k));if(e.form){if(e.form.requestSubmit)e.form.requestSubmit();else e.form.submit()}}},
 scroll:function(dx,dy){scrollBy({left:dx*innerWidth*.6,top:dy*innerHeight*.6,behavior:'smooth'})},
-to:function(y){scrollTo(0,y)},acc:function(c){acc=c;if(ring){ring.style.borderColor=c;ring.style.boxShadow='0 0 0 8px '+c+'44'}}}})();"""
+to:function(y){scrollTo(0,y)},acc:function(c){acc=c;if(ring){ring.style.borderColor=c;ring.style.boxShadow='0 0 0 8px '+c+'44'}},
+name:function(u){var a=document.querySelector('a[href="'+u.replace(/"/g,'\\"')+'"]');return a&&a.getAttribute('download')||''}}})();"""
 
-private class Scan(val w: Float, val h: Float, val sy: Int, val cur: Int, val boxes: List<BrowserNav.Box>)
+/** What the page sends back from a scan: [ids] are indexes in its element list, [boxes] their places. */
+private class Scan(val w: Float, val h: Float, val sy: Int, val cur: Int, val ids: List<Int>, val boxes: List<BrowserNav.Box>) {
+    val curPos get() = ids.indexOf(cur)
+}
 
 private fun parseScan(raw: String?): Scan? = runCatching {
     val inner = JSON.parseToJsonElement(raw ?: return null).jsonPrimitive.content
     val o = JSON.parseToJsonElement(inner).jsonObject
+    val rows = o["b"]!!.jsonArray.map { a -> a.jsonArray.map { it.jsonPrimitive.floatOrNull ?: 0f } }
     Scan(o["w"]!!.jsonPrimitive.floatOrNull ?: 1f, o["h"]!!.jsonPrimitive.floatOrNull ?: 1f, o["sy"]!!.jsonPrimitive.intOrNull ?: 0,
-        o["cur"]!!.jsonPrimitive.intOrNull ?: -1,
-        o["b"]!!.jsonArray.map { a -> val v = a.jsonArray.map { it.jsonPrimitive.floatOrNull ?: 0f }; BrowserNav.Box(v[0], v[1], v[2], v[3]) })
+        o["cur"]!!.jsonPrimitive.intOrNull ?: -1, rows.map { it[0].toInt() }, rows.map { v -> BrowserNav.Box(v[1], v[2], v[3], v[4]) })
 }.getOrNull()
 
 private fun WebView.nav(code: String, cb: ((String?) -> Unit)? = null) = evaluateJavascript("$NAV_JS;$code") { cb?.invoke(it) }
@@ -173,13 +195,9 @@ private fun linkMove(st: BrowserState, dir: BrowserNav.Dir, onTop: () -> Unit) {
     val w = st.web ?: return
     w.nav("__ftv.scan()") { raw ->
         val sc = parseScan(raw) ?: return@nav
-        if (sc.cur < 0) {
-            val first = BrowserNav.nearest(0f, 0f, sc.boxes, sc.h)
-            if (first >= 0) { w.nav("__ftv.focus($first)"); return@nav }
-        } else {
-            val n = BrowserNav.pick(sc.boxes[sc.cur], sc.boxes, dir, sc.cur)
-            if (n >= 0) { w.nav("__ftv.focus($n)"); return@nav }
-        }
+        val from = sc.curPos
+        val n = if (from < 0) BrowserNav.nearest(0f, 0f, sc.boxes, sc.h) else BrowserNav.pick(sc.boxes[from], sc.boxes, dir, from)
+        if (n >= 0) { w.nav("__ftv.focus(${sc.ids[n]})"); return@nav }
         // Nothing further that way: scroll, or at the top of the page, open the toolbar.
         when (dir) {
             BrowserNav.Dir.UP -> if (sc.sy <= 0) onTop() else w.nav("__ftv.scroll(0,-1)")
@@ -191,30 +209,19 @@ private fun linkMove(st: BrowserState, dir: BrowserNav.Dir, onTop: () -> Unit) {
 }
 
 /** Tab and Shift+Tab: the next or previous element in page order. */
-private fun linkStep(st: BrowserState, back: Boolean) {
-    val w = st.web ?: return
-    w.nav("__ftv.scan()") { raw ->
-        val sc = parseScan(raw) ?: return@nav
-        if (sc.boxes.isEmpty()) return@nav
-        val n = ((if (sc.cur < 0) 0 else sc.cur + if (back) -1 else 1) + sc.boxes.size) % sc.boxes.size
-        w.nav("__ftv.focus($n)")
-    }
-}
+private fun linkStep(st: BrowserState, back: Boolean) { st.web?.nav("__ftv.step(${if (back) -1 else 1})") }
 
-/** OK in link mode: click, or for a text box, type on the TV keyboard and send it. */
+/** OK in link mode: clicks the focused element straight away, or for a text box, types on the TV keyboard and sends it. */
 private fun linkClick(ctl: Ctl, st: BrowserState) {
     val w = st.web ?: return
-    w.nav("__ftv.scan()") { raw ->
-        val sc = parseScan(raw) ?: return@nav
-        if (sc.cur < 0) { BrowserNav.nearest(0f, 0f, sc.boxes, sc.h).takeIf { it >= 0 }?.let { w.nav("__ftv.focus($it)") }; return@nav }
-        val i = sc.cur
-        w.nav("__ftv.click($i)") { res ->
-            val o = runCatching { JSON.parseToJsonElement(JSON.parseToJsonElement(res ?: "\"{}\"").jsonPrimitive.content).jsonObject }.getOrNull() ?: return@nav
-            if (o["input"]?.jsonPrimitive?.booleanOrNull == true) {
-                ctl.push("kb", "t" to (o["ph"]?.jsonPrimitive?.content?.ifBlank { null } ?: "Type here"), "v" to (o["v"]?.jsonPrimitive?.content ?: ""),
-                    "mask" to (o["pw"]?.jsonPrimitive?.booleanOrNull == true), "ok" to "Go",
-                    "cb" to { v: String -> w.nav("__ftv.type($i, ${js(v)}, true)") })
-            }
+    st.tapAt = SystemClock.uptimeMillis()
+    w.nav("__ftv.click()") { res ->
+        val o = runCatching { JSON.parseToJsonElement(JSON.parseToJsonElement(res ?: "\"{}\"").jsonPrimitive.content).jsonObject }.getOrNull() ?: return@nav
+        when {
+            o["none"] != null -> linkMove(st, BrowserNav.Dir.DOWN) {} // nothing focused yet: focus the first element
+            o["input"]?.jsonPrimitive?.booleanOrNull == true -> ctl.push("kb", "t" to (o["ph"]?.jsonPrimitive?.content?.ifBlank { null } ?: "Type here"),
+                "v" to (o["v"]?.jsonPrimitive?.content ?: ""), "mask" to (o["pw"]?.jsonPrimitive?.booleanOrNull == true), "ok" to "Go",
+                "cb" to { v: String -> w.nav("__ftv.type(${js(v)}, true)") })
         }
     }
 }
@@ -230,14 +237,63 @@ private fun toggleMode(ctl: Ctl, st: BrowserState) {
         val sc = parseScan(raw) ?: return@nav
         val k = if (sc.w > 0) w.width / sc.w else 1f // page pixels → screen pixels
         if (toPointer) {
-            sc.boxes.getOrNull(sc.cur)?.let { b -> st.cx = b.cx * k; st.cy = b.cy * k }
+            sc.boxes.getOrNull(sc.curPos)?.let { b -> st.cx = b.cx * k; st.cy = b.cy * k }
             w.nav("__ftv.hide()")
         } else {
             st.peek = false
             val n = BrowserNav.nearest(st.cx / k, st.cy / k, sc.boxes, sc.h)
-            if (n >= 0) w.nav("__ftv.focus($n)") else w.nav("__ftv.show()")
+            if (n >= 0) w.nav("__ftv.focus(${sc.ids[n]})") else w.nav("__ftv.show()")
         }
     }
+}
+
+/**
+ * A download from the page. Ordinary addresses go to FluidTV's downloader (same connection, cookies
+ * and user agent as the page). A data: address is decoded here; a blob: one only exists inside the
+ * page, so the page reads it and hands the bytes over once, with a one-time key.
+ */
+private fun download(ctl: Ctl, st: BrowserState, w: WebView, url: String, ua: String?, cd: String?, mime: String?) {
+    when {
+        url.startsWith("data:") -> {
+            val head = url.substringBefore(','); val body = url.substringAfter(',', "")
+            val bytes = runCatching { if (head.endsWith(";base64")) android.util.Base64.decode(body, android.util.Base64.DEFAULT) else java.net.URLDecoder.decode(body, "UTF-8").toByteArray() }.getOrNull()
+            if (bytes == null) { ctl.toast("Couldn't read that download"); return }
+            io.github.lin8x.fluidtv.feature.Downloads.saveBytes(ctl, io.github.lin8x.fluidtv.feature.Downloads.nameFor("file", cd, head.removePrefix("data:").substringBefore(';')), bytes)
+        }
+        url.startsWith("blob:") -> {
+            val key = java.util.UUID.randomUUID().toString(); st.blobKeys += key
+            val fallback = io.github.lin8x.fluidtv.feature.Downloads.nameFor("download", cd, mime)
+            w.nav("(function(){var n=__ftv.name(${js(url)})||${js(fallback)};fetch(${js(url)}).then(function(r){return r.blob()}).then(function(b){" +
+                "if(b.size>64*1024*1024){FtvDl.fail(${js(key)},'it is bigger than 64 MB');return}var f=new FileReader();f.onload=function(){FtvDl.save(${js(key)},n,f.result)};f.readAsDataURL(b)})" +
+                ".catch(function(e){FtvDl.fail(${js(key)},String(e))})})()")
+        }
+        url.startsWith("http://") || url.startsWith("https://") -> io.github.lin8x.fluidtv.feature.Downloads.start(ctl, url, ua, cd, mime, st.url)
+        else -> ctl.toast("FluidTV can't download that kind of address")
+    }
+}
+
+/** What a page can call for a blob: download: only with the one-time key FluidTV just gave it. */
+private class BlobBridge(val ctl: Ctl, val st: BrowserState) {
+    @android.webkit.JavascriptInterface fun save(key: String, name: String, dataUrl: String) {
+        if (!st.blobKeys.remove(key)) return
+        val bytes = runCatching { android.util.Base64.decode(dataUrl.substringAfter(','), android.util.Base64.DEFAULT) }.getOrNull() ?: return
+        ctl.scope.launch { io.github.lin8x.fluidtv.feature.Downloads.saveBytes(ctl, name, bytes) }
+    }
+    @android.webkit.JavascriptInterface fun fail(key: String, why: String) {
+        if (!st.blobKeys.remove(key)) return
+        ctl.scope.launch { ctl.toast("Couldn't download it: $why") }
+    }
+}
+
+/** Debug builds: how long one link scan takes on the current page, the old way and the new way. */
+fun browserBench(ctl: Ctl) {
+    val w = ctl.browser.web ?: return
+    val js = "(function(){var S='a[href],button,input:not([type=hidden]),textarea,select,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=checkbox],[tabindex]:not([tabindex=\\\"-1\\\"]),[onclick],[contenteditable=true]';" +
+        "var t0=performance.now();var E=[].slice.call(document.querySelectorAll(S)).filter(function(e){var r=e.getBoundingClientRect();if(r.width<2||r.height<2)return false;var s=getComputedStyle(e);return s.visibility!='hidden'&&s.display!='none'&&s.opacity!='0'});" +
+        "var j=JSON.stringify(E.map(function(e){var r=e.getBoundingClientRect();return [r.left,r.top,r.width,r.height]}));var old=performance.now()-t0;" +
+        "var t1=performance.now();var a=__ftv.scan();var first=performance.now()-t1;var t2=performance.now();__ftv.scan();var again=performance.now()-t2;" +
+        "return 'elements '+document.querySelectorAll(S).length+', old scan '+old.toFixed(1)+' ms ('+j.length+' bytes), new scan '+first.toFixed(1)+' ms ('+a.length+' bytes), again '+again.toFixed(1)+' ms'})()"
+    w.nav(js) { r -> android.util.Log.d("FtvBrowser", "bench ${w.url}: $r") }
 }
 
 private fun hexOf(c: Color) = "#%06X".format(0xFFFFFF and android.graphics.Color.argb((c.alpha * 255).toInt(), (c.red * 255).toInt(), (c.green * 255).toInt(), (c.blue * 255).toInt()))
@@ -248,7 +304,7 @@ fun BrowserScreen() {
     val ctl = LocalCtl.current; val look = LocalLook.current
     val st = ctl.browser
     if (!st.modeInit) { st.modeInit = true; st.mode = BrowserNav.mode(ctl.D("br.nav").s()) }
-    ctl.browserUrl?.let { st.url = it.ifEmpty { null }; ctl.browserUrl = null }
+    ctl.browserUrl?.let { u -> ctl.browserUrl = null; if (u.isNotEmpty() && st.web != null) st.open(u) else st.url = u.ifEmpty { null } }
     val priv = ctl.D("br.priv").b() || ctl.bool("incog")
     val dens = LocalDensity.current
     val barPx = with(dens) { 96.u.toPx() }
@@ -293,12 +349,23 @@ fun BrowserScreen() {
                     settings.setSupportMultipleWindows(false)
                     CookieManager.getInstance().setAcceptCookie(!priv)
                     isFocusable = true; isFocusableInTouchMode = true
+                    // Read once: this runs on WebView's network threads for every request, so it must not
+                    // touch FluidTV's settings (Compose state) or the screen from there.
+                    val blockAds = ctl.D("br.ads").b() || ctl.bool("ads")
+                    webChromeClient = object : android.webkit.WebChromeClient() {
+                        override fun onProgressChanged(v: WebView, p: Int) { st.progress = p }
+                    }
+                    setDownloadListener { dl, ua, cd, mime, _ -> download(ctl, st, this, dl, ua, cd, mime) }
+                    addJavascriptInterface(BlobBridge(ctl, st), "FtvDl")
                     webViewClient = object : WebViewClient() {
                         override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
-                            if ((ctl.D("br.ads").b() || ctl.bool("ads")) && blocked(r.url.host)) { st.blockedCount++; return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0))) }
+                            if (blockAds && blocked(r.url.host)) { v.post { st.blockedCount++ }; return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0))) }
                             return null
                         }
-                        override fun onPageStarted(v: WebView, u: String?, f: Bitmap?) { st.loading = true }
+                        override fun onPageStarted(v: WebView, u: String?, f: Bitmap?) {
+                            st.loading = true; st.progress = 5
+                            if (io.github.lin8x.fluidtv.BuildConfig.DEBUG && st.tapAt > 0) android.util.Log.d("FtvBrowser", "link pressed → page started: ${SystemClock.uptimeMillis() - st.tapAt} ms ($u)")
+                        }
                         // A page that runs out of memory must not take the launcher down with it.
                         override fun onRenderProcessGone(v: WebView, d: android.webkit.RenderProcessGoneDetail): Boolean {
                             (v.parent as? android.view.ViewGroup)?.removeView(v); v.destroy()
@@ -307,7 +374,8 @@ fun BrowserScreen() {
                             return true
                         }
                         override fun onPageFinished(v: WebView, u: String?) {
-                            st.loading = false; st.title = v.title ?: ""; if (u != null && !u.startsWith("data:")) st.url = u
+                            if (io.github.lin8x.fluidtv.BuildConfig.DEBUG && st.tapAt > 0) { android.util.Log.d("FtvBrowser", "link pressed → page finished: ${SystemClock.uptimeMillis() - st.tapAt} ms"); st.tapAt = 0 }
+                            st.loading = false; st.progress = 100; st.title = v.title ?: ""; if (u != null && !u.startsWith("data:")) st.url = u
                             v.nav("__ftv.acc('$accHex')")
                             // Back on a tab you'd left: where you were.
                             st.restore?.takeIf { it === st.tab }?.let { t -> st.restore = null; v.nav("__ftv.to(${t.scrollY});__ftv.scan();" + if (t.focus >= 0 && st.mode == "Links") "__ftv.focus(${t.focus})" else "") }
@@ -319,6 +387,9 @@ fun BrowserScreen() {
                 .onPreviewKeyEvent { e -> browserKey(ctl, st, e, barPx, ::openBar) })
             androidx.compose.runtime.LaunchedEffect(url) { runCatching { fr.requestFocus() } }
             if (st.bar || st.peek) BrowserBar(st, barFr, onClose = ::closeBar, full = true)
+            if (st.progress < 100) Box(Modifier.fillMaxWidth().height(4.u).background(look.card)) {
+                Box(Modifier.fillMaxWidth(st.progress / 100f).height(4.u).background(look.acc))
+            }
             ModeSwitch(st)
             HintPill(st)
             if (st.mode == "Pointer") PointerArrow(st) // above the toolbar, which it can click
@@ -381,7 +452,7 @@ private fun pointerClick(st: BrowserState) {
         return
     }
     val w = st.web ?: return
-    val t = SystemClock.uptimeMillis()
+    val t = SystemClock.uptimeMillis(); st.tapAt = t
     w.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, st.cx, st.cy, 0))
     w.dispatchTouchEvent(MotionEvent.obtain(t, t + 60, MotionEvent.ACTION_UP, st.cx, st.cy, 0))
 }
@@ -389,9 +460,7 @@ private fun pointerClick(st: BrowserState) {
 private fun openTabs(ctl: Ctl, st: BrowserState) {
     val w = st.web
     if (w == null) { ctl.push("brtabs"); return }
-    w.nav("JSON.stringify([scrollY,(window.__ftv?__ftv.scan():'{}')])") { _ ->
-        w.nav("__ftv.scan()") { raw -> parseScan(raw)?.let { st.tab.scrollY = it.sy; st.tab.focus = it.cur } ; ctl.push("brtabs") }
-    }
+    w.nav("__ftv.scan()") { raw -> parseScan(raw)?.let { st.tab.scrollY = it.sy; st.tab.focus = it.cur }; ctl.push("brtabs") }
 }
 
 @Composable
@@ -459,6 +528,9 @@ private fun BrowserBar(st: BrowserState, barFr: FocusRequester, onClose: () -> U
             add(Triple("star", "☆") { ctl.set("D.br.bookmarks", (ctl.D("br.bookmarks") as? JsonArray).orEmpty() + js(mapOf("n" to st.title.take(30).ifEmpty { st.url }, "u" to st.url))); ctl.toast("Bookmarked") })
             add(Triple("ptr", if (st.mode == "Pointer") "◎ Links" else "➤ Pointer") { onClose(); toggleMode(ctl, st) })
         }
+        val dls = io.github.lin8x.fluidtv.feature.Downloads.list(ctl)
+        val run = dls.count { it.status == "running" }
+        add(Triple("dl", if (run > 0) "↓$run" else if (dls.isEmpty()) "⬇" else "⬇ ${dls.size}") { onClose(); ctl.push("brdl") })
         add(Triple("tabs", "${st.tabs.size} tab" + if (st.tabs.size == 1) "" else "s") { onClose(); openTabs(ctl, st) })
         add(Triple("more", "•••") { ctl.push("brmenu") })
     }
