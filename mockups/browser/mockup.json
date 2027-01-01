@@ -5,7 +5,7 @@
   "status": "approved",
   "approved": "2027-01-01",
   "version": "0.2.7",
-  "commit": "d1a4a0b",
+  "commit": "4b2adc1",
   "sources": [
     "app/src/main/java/io/github/lin8x/fluidtv/ui/Browser.kt",
     "app/src/main/java/io/github/lin8x/fluidtv/ui/DownloadsUi.kt",

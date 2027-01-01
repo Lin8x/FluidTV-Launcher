@@ -5,7 +5,7 @@
   "status": "approved",
   "approved": "2026-12-06",
   "version": "0.2.3 + v7.4",
-  "commit": "d1a4a0b",
+  "commit": "4b2adc1",
   "sources": [
     "app/src/main/java/io/github/lin8x/fluidtv/ui/Home.kt",
     "app/src/main/java/io/github/lin8x/fluidtv/ui/Tiles.kt",
@@ -36,7 +36,7 @@
     "2026-12-13: adb commands shown in the app name the TV (-s <IP>:5555); text only. Commit moved to 2c1f933.",
     "2026-12-13: the ADB home screen shows the full undo command; text only. Commit moved to 204db1e.",
     "2026-12-13: ADB screen adds 'If FluidTV freezes or misbehaves' (restart, update, undo lines). Commit moved to 85a96d3.",
-    "2027-01-01: Files gets a Downloads place (after To PC, with a count and New badges) and the browser's Downloads list, from the browser mockup (https://claude.ai/artifact/LtvRV1fQJmiDAmkn18qfmy). Dan in the project chat: \"looks good release when done\". The browser's own record is mockups/browser/mockup.json. Commit moved to d1a4a0b."
+    "2027-01-01: Files gets a Downloads place (after To PC, with a count and New badges) and the browser's Downloads list, from the browser mockup (https://claude.ai/artifact/LtvRV1fQJmiDAmkn18qfmy). Dan in the project chat: \"looks good release when done\". The browser's own record is mockups/browser/mockup.json. Commit moved to 4b2adc1."
   ],
   "versions": [
     {
