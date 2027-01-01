@@ -1,0 +1,19 @@
+{
+  "name": "browser",
+  "title": "FluidTV Browser: Links and Pointer modes, tabs, and the Downloads list",
+  "artifact": "https://claude.ai/artifact/LtvRV1fQJmiDAmkn18qfmy",
+  "status": "approved",
+  "approved": "2027-01-01",
+  "version": "0.2.7",
+  "commit": "d1a4a0b",
+  "sources": [
+    "app/src/main/java/io/github/lin8x/fluidtv/ui/Browser.kt",
+    "app/src/main/java/io/github/lin8x/fluidtv/ui/DownloadsUi.kt",
+    "app/src/main/java/io/github/lin8x/fluidtv/data/BrowserNav.kt"
+  ],
+  "notes": [
+    "Links and Pointer modes were built in 26fc480 (released in 0.2.6).",
+    "Downloads list: Dan in the project chat, 2027-01-01: \"looks good release when done\".",
+    "The files themselves live in the published artifact; this folder records the approval."
+  ]
+}

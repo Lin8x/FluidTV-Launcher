@@ -5,7 +5,7 @@
   "status": "approved",
   "approved": "2026-12-06",
   "version": "0.2.3 + v7.4",
-  "commit": "85a96d3",
+  "commit": "d1a4a0b",
   "sources": [
     "app/src/main/java/io/github/lin8x/fluidtv/ui/Home.kt",
     "app/src/main/java/io/github/lin8x/fluidtv/ui/Tiles.kt",
@@ -22,7 +22,8 @@
     "app/src/main/java/io/github/lin8x/fluidtv/ui/SyncUi.kt",
     "app/src/main/java/io/github/lin8x/fluidtv/ui/BackupUi.kt",
     "app/src/main/java/io/github/lin8x/fluidtv/ui/Linking.kt",
-    "app/src/main/java/io/github/lin8x/fluidtv/ui/Root.kt"
+    "app/src/main/java/io/github/lin8x/fluidtv/ui/Root.kt",
+    "app/src/main/java/io/github/lin8x/fluidtv/ui/DownloadsUi.kt"
   ],
   "notes": [
     "The spec every TV screen up to 0.2.3 was built from (v6l: profile pictures included).",
@@ -34,7 +35,8 @@
     "2026-12-13: setup's ADB step (Set up ADB now / ADB is set up), from the updated artifact. Commit moved to d50230b.",
     "2026-12-13: adb commands shown in the app name the TV (-s <IP>:5555); text only. Commit moved to 2c1f933.",
     "2026-12-13: the ADB home screen shows the full undo command; text only. Commit moved to 204db1e.",
-    "2026-12-13: ADB screen adds 'If FluidTV freezes or misbehaves' (restart, update, undo lines). Commit moved to 85a96d3."
+    "2026-12-13: ADB screen adds 'If FluidTV freezes or misbehaves' (restart, update, undo lines). Commit moved to 85a96d3.",
+    "2027-01-01: Files gets a Downloads place (after To PC, with a count and New badges) and the browser's Downloads list, from the browser mockup (https://claude.ai/artifact/LtvRV1fQJmiDAmkn18qfmy). Dan in the project chat: \"looks good release when done\". The browser's own record is mockups/browser/mockup.json. Commit moved to d1a4a0b."
   ],
   "versions": [
     {
